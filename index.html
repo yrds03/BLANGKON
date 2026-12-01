@@ -3,35 +3,240 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>BLANGKON ERP & POS</title>
+  <title>BLANGKON ERP & POS — Executive Cloud</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
   <link rel="manifest" href="manifest.json">
-  <meta name="theme-color" content="#2563eb">
+  <meta name="theme-color" content="#0f172a">
   
   <style>
-    body { background-color: #f1f5f9; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; overflow-x: hidden; }
-    ::-webkit-scrollbar { width: 6px; height: 6px; } 
-    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
-    .menu-sidebar { transition: all 0.2s ease; border-radius: 8px; margin-bottom: 4px; color: #94a3b8; cursor: pointer; }
-    .menu-sidebar:hover { background-color: rgba(255, 255, 255, 0.05); color: white; }
-    .menu-sidebar.active { background-color: #eff6ff; color: #1d4ed8; font-weight: 800; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); }
-    .menu-sidebar.active i { color: #2563eb; }
-    .tab-custom { cursor:pointer; padding-bottom:0.5rem; border-bottom: 2px solid transparent; color: #94a3b8; font-weight: 700; transition: all 0.2s; white-space: nowrap; }
-    .tab-custom.active { border-bottom-color: #2563eb; color: #2563eb; }
-    .loader { border: 4px solid #f3f3f3; border-top: 4px solid #3498db; border-radius: 50%; width: 24px; height: 24px; animation: spin 1s linear infinite; }
+    :root {
+      --bg-canvas: #f4f7fb;
+      --sidebar-bg: #0b1120;
+      --accent-blue: #2563eb;
+      --accent-indigo: #4f46e5;
+      --accent-gold: #f59e0b;
+    }
+
+    body {
+      background-color: var(--bg-canvas);
+      background-image:
+        radial-gradient(at 0% 0%, rgba(79, 70, 229, 0.06) 0px, transparent 48%),
+        radial-gradient(at 100% 0%, rgba(14, 165, 233, 0.06) 0px, transparent 48%),
+        radial-gradient(at 100% 100%, rgba(245, 158, 11, 0.04) 0px, transparent 42%);
+      font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+      color: #0f172a;
+    }
+
+    .font-mono {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace !important;
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    /* Luxury Dark Sidebar */
+    .luxury-sidebar {
+      background: linear-gradient(180deg, #0b1120 0%, #0f172a 55%, #111827 100%);
+      border-right: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .nav-section-label {
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: rgba(148, 163, 184, 0.55);
+      padding: 12px 12px 4px 12px;
+      user-select: none;
+    }
+
+    .menu-sidebar {
+      transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+      border-radius: 12px;
+      margin-bottom: 3px;
+      color: #94a3b8;
+      cursor: pointer;
+      position: relative;
+      border: 1px solid transparent;
+    }
+    .menu-sidebar:hover {
+      background: rgba(255, 255, 255, 0.06);
+      color: #f8fafc;
+      transform: translateX(3px);
+    }
+    .menu-sidebar.active {
+      background: linear-gradient(135deg, rgba(37, 99, 235, 0.95) 0%, rgba(79, 70, 229, 0.95) 100%);
+      color: #ffffff;
+      font-weight: 800;
+      border-color: rgba(255, 255, 255, 0.18);
+      box-shadow: 0 10px 25px -8px rgba(37, 99, 235, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    }
+    .menu-sidebar.active::before {
+      content: "";
+      position: absolute;
+      left: -8px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 4px;
+      height: 22px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, #fbbf24, #38bdf8);
+      box-shadow: 0 0 10px rgba(251, 191, 36, 0.7);
+    }
+    .menu-sidebar.active i {
+      color: #ffffff !important;
+    }
+
+    /* Glass Header & Luxury Tabs */
+    .luxury-header {
+      background: rgba(255, 255, 255, 0.82);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-bottom: 1px solid rgba(226, 232, 240, 0.85);
+    }
+
+    .tab-custom {
+      cursor: pointer;
+      padding: 0.65rem 1.05rem;
+      border-radius: 12px 12px 0 0;
+      border-bottom: 2.5px solid transparent;
+      color: #64748b;
+      font-weight: 700;
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+      white-space: nowrap;
+      font-size: 0.82rem;
+    }
+    .tab-custom:hover {
+      color: #1e293b;
+      background: rgba(241, 245, 249, 0.7);
+    }
+    .tab-custom.active {
+      border-bottom-color: #2563eb;
+      color: #1d4ed8;
+      background: linear-gradient(180deg, rgba(239, 246, 255, 0.75) 0%, rgba(239, 246, 255, 0.2) 100%);
+      font-weight: 800;
+    }
+
+    /* Luxury Login Canvas */
+    .luxury-login-bg {
+      background: radial-gradient(circle at 15% 20%, #1e293b 0%, #0b1120 48%, #020617 100%);
+      position: relative;
+      overflow: hidden;
+    }
+    .luxury-login-bg::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+    }
+    .orb-1 {
+      position: absolute;
+      width: 380px;
+      height: 380px;
+      border-radius: 9999px;
+      background: radial-gradient(circle, rgba(59, 130, 246, 0.32) 0%, transparent 70%);
+      top: -110px;
+      left: -100px;
+      filter: blur(28px);
+      animation: floatSlow 9s ease-in-out infinite;
+      pointer-events: none;
+    }
+    .orb-2 {
+      position: absolute;
+      width: 360px;
+      height: 360px;
+      border-radius: 9999px;
+      background: radial-gradient(circle, rgba(245, 158, 11, 0.22) 0%, transparent 70%);
+      bottom: -110px;
+      right: -90px;
+      filter: blur(32px);
+      animation: floatSlow 11s ease-in-out infinite reverse;
+      pointer-events: none;
+    }
+
+    .luxury-card-main {
+      background: rgba(255, 255, 255, 0.96);
+      border: 1px solid rgba(226, 232, 240, 0.9);
+      box-shadow: 0 12px 32px -12px rgba(15, 23, 42, 0.08), 0 2px 6px -2px rgba(15, 23, 42, 0.03);
+    }
+
+    /* Refined Global Surface Polish inside #main-content-area */
+    #main-content-area {
+      animation: fadeSlideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    #main-content-area .bg-white.rounded-2xl {
+      box-shadow: 0 12px 30px -14px rgba(15, 23, 42, 0.09), 0 1px 3px rgba(15, 23, 42, 0.04);
+      border-color: rgba(226, 232, 240, 0.85);
+    }
+    #main-content-area table thead th {
+      letter-spacing: 0.06em;
+    }
+    #main-content-area input:not([type="checkbox"]):focus,
+    #main-content-area select:focus,
+    #main-content-area textarea:focus {
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+    }
+
+    /* Mobile Bottom Dock */
+    .luxury-mobile-dock {
+      background: rgba(15, 23, 42, 0.92);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .mobile-dock-item {
+      transition: all 0.2s ease;
+      color: #94a3b8;
+    }
+    .mobile-dock-item.active-dock {
+      color: #60a5fa;
+      transform: translateY(-2px);
+    }
+
+    .loader {
+      border: 4px solid rgba(255, 255, 255, 0.18);
+      border-top: 4px solid #38bdf8;
+      border-right: 4px solid #818cf8;
+      border-radius: 50%;
+      width: 28px;
+      height: 28px;
+      animation: spin 0.85s linear infinite;
+    }
     @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    @keyframes floatSlow {
+      0%, 100% { transform: translate(0, 0) scale(1); }
+      50% { transform: translate(18px, 14px) scale(1.06); }
+    }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in { animation: fadeSlideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1); }
   </style>
 </head>
-<body class="text-slate-800">
+<body class="text-slate-800 selection:bg-blue-600 selection:text-white">
 
 <!-- LOADING MUTER GLOBAL -->
-<div id="global-loader" class="fixed inset-0 bg-slate-900/80 z-[99999] hidden flex-col items-center justify-center backdrop-blur-sm">
-  <div class="loader mb-4 w-12 h-12" style="border-top-color: #3b82f6; border-width: 6px;"></div>
-  <p class="font-black text-white text-lg tracking-widest animate-pulse">SINKRONISASI...</p>
-  <p class="text-blue-300 text-xs font-bold mt-2">Menyimpan & Menarik Data Terbaru</p>
+<div id="global-loader" class="fixed inset-0 bg-slate-950/80 z-[99999] hidden flex-col items-center justify-center backdrop-blur-md">
+  <div class="bg-slate-900/90 border border-white/10 px-8 py-7 rounded-3xl shadow-2xl flex flex-col items-center">
+    <div class="loader mb-4 w-12 h-12" style="border-width: 5px;"></div>
+    <p class="font-extrabold text-white text-base tracking-[0.2em] uppercase animate-pulse">SINKRONISASI...</p>
+    <p class="text-sky-300/90 text-xs font-semibold mt-1.5 text-center max-w-xs">Menyimpan & Menarik Data Terbaru</p>
+  </div>
 </div>
 
 <iframe id="print-iframe" style="position:absolute; top:-9999px; width:0; height:0; border:none;"></iframe>
@@ -39,153 +244,234 @@
 <input type="file" id="qris-file-input" accept="image/*" style="display:none;" onchange="handleQRISUpload(event)">
 <div id="reader" style="display:none;"></div>
 
-<div id="mobile-sidebar" class="fixed inset-0 bg-slate-900/95 z-[9999] hidden flex-col transition-all">
-  <div class="p-6 flex justify-between items-center text-white border-b border-white/10">
-    <div class="font-black text-xl flex items-center gap-3"><img src="logo1.png" alt="Logo" class="w-8 h-8 object-contain">BLANGKON</div>
-    <button onclick="toggleMobileMenu()" class="text-red-400 text-3xl"><i class="fa-solid fa-xmark"></i></button>
+<!-- MOBILE SIDEBAR -->
+<div id="mobile-sidebar" class="fixed inset-0 luxury-sidebar z-[9999] hidden flex-col transition-all">
+  <div class="p-5 flex justify-between items-center text-white border-b border-white/10">
+    <div class="font-extrabold text-lg flex items-center gap-3 tracking-tight">
+      <div class="w-9 h-9 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center p-1.5 shadow-inner">
+        <img src="logo1.png" alt="Logo" class="w-full h-full object-contain">
+      </div>
+      <div>
+        <span class="block leading-none">BLANGKON</span>
+        <span class="text-[9px] text-amber-400 font-bold tracking-[0.2em] uppercase">Executive ERP</span>
+      </div>
+    </div>
+    <button onclick="toggleMobileMenu()" class="w-10 h-10 rounded-xl bg-white/10 text-rose-400 hover:bg-rose-500/20 flex items-center justify-center text-xl transition"><i class="fa-solid fa-xmark"></i></button>
   </div>
   <div class="flex-1 p-4 overflow-y-auto text-sm font-bold space-y-1 text-slate-300" id="mobile-menu-container"></div>
 </div>
 
-<div id="custom-modal" class="fixed inset-0 bg-black/60 z-[9999] hidden items-center justify-center p-4">
-  <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 text-center">
+<!-- MODAL KONFIRMASI -->
+<div id="custom-modal" class="fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-[9999] hidden items-center justify-center p-4">
+  <div class="bg-white rounded-3xl shadow-2xl max-w-sm w-full p-7 text-center border border-slate-100 animate-fade-in">
     <div id="modal-icon" class="text-4xl mb-4 text-orange-500"><i class="fa-solid fa-triangle-exclamation"></i></div>
-    <h3 id="modal-title" class="font-black text-xl mb-2 text-slate-800">Konfirmasi</h3>
-    <p id="modal-desc" class="text-sm text-slate-500 mb-6">Apakah Anda yakin?</p>
+    <h3 id="modal-title" class="font-extrabold text-xl mb-2 text-slate-900 tracking-tight">Konfirmasi</h3>
+    <p id="modal-desc" class="text-sm text-slate-500 mb-6 leading-relaxed">Apakah Anda yakin?</p>
     <div class="flex gap-3 justify-center">
-      <button onclick="tutupModal()" class="w-1/2 px-5 py-2.5 rounded-xl font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">Batal</button>
-      <button id="modal-btn-confirm" class="w-1/2 px-5 py-2.5 rounded-xl font-bold bg-blue-600 text-white shadow-md hover:bg-blue-700 transition">Ya, Lanjut</button>
+      <button onclick="tutupModal()" class="w-1/2 px-5 py-3 rounded-xl font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition active:scale-95">Batal</button>
+      <button id="modal-btn-confirm" class="w-1/2 px-5 py-3 rounded-xl font-bold bg-blue-600 text-white shadow-lg shadow-blue-600/25 hover:bg-blue-700 transition active:scale-95">Ya, Lanjut</button>
     </div>
   </div>
 </div>
 
-<div id="modal-wa" class="fixed inset-0 bg-black/60 z-[9999] hidden items-center justify-center p-4">
-  <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 text-center">
-    <div class="text-4xl mb-4 text-emerald-500"><i class="fa-brands fa-whatsapp"></i></div>
-    <h3 class="font-black text-xl mb-2 text-slate-800">Kirim Struk via WA</h3>
-    <p class="text-sm text-slate-500 mb-4">Masukkan Nomor WA Pelanggan</p>
-    <input type="number" id="input-wa-pelanggan" class="w-full border-2 border-slate-200 p-3 rounded-xl font-bold text-center mb-6 outline-none focus:border-emerald-500" placeholder="Cth: 08123456789">
+<!-- MODAL KIRIM WA -->
+<div id="modal-wa" class="fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-[9999] hidden items-center justify-center p-4">
+  <div class="bg-white rounded-3xl shadow-2xl max-w-sm w-full p-7 text-center border border-slate-100 animate-fade-in">
+    <div class="w-16 h-16 rounded-2xl bg-emerald-50 text-emerald-500 flex items-center justify-center text-3xl mx-auto mb-4 border border-emerald-100"><i class="fa-brands fa-whatsapp"></i></div>
+    <h3 class="font-extrabold text-xl mb-1 text-slate-900">Kirim Struk via WA</h3>
+    <p class="text-xs text-slate-500 mb-5">Masukkan Nomor WhatsApp Pelanggan</p>
+    <input type="number" id="input-wa-pelanggan" class="w-full border-2 border-slate-200 p-3.5 rounded-xl font-bold text-center mb-6 outline-none focus:border-emerald-500 bg-slate-50" placeholder="Cth: 08123456789">
     <div class="flex gap-3 justify-center">
-      <button onclick="document.getElementById('modal-wa').classList.add('hidden')" class="w-1/2 py-2.5 rounded-xl font-bold bg-slate-100 text-slate-600 hover:bg-slate-200">Batal</button>
-      <button onclick="eksekusiKirimWA()" class="w-1/2 py-2.5 rounded-xl font-bold bg-emerald-500 text-white shadow-md hover:bg-emerald-600">Kirim Struk</button>
+      <button onclick="document.getElementById('modal-wa').classList.replace('flex','hidden')" class="w-1/2 py-3 rounded-xl font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">Batal</button>
+      <button onclick="eksekusiKirimWA()" class="w-1/2 py-3 rounded-xl font-bold bg-gradient-to-r from-emerald-500 to-teal-600 text-white shadow-lg shadow-emerald-500/30 hover:opacity-95 transition">Kirim Struk</button>
     </div>
   </div>
 </div>
 
-<div id="modal-qris-bayar" class="fixed inset-0 bg-black/80 z-[110] hidden items-center justify-center p-5">
-  <div class="bg-white p-6 rounded-2xl w-full max-w-sm text-center">
-     <h3 class="font-black text-xl mb-2">Scan QRIS Pembayaran</h3>
-     <p class="text-sm text-slate-500 mb-4">Total Tagihan: <span id="qris-total-bayar" class="font-bold text-blue-600 text-lg"></span></p>
-     <img id="qris-tampil-bayar" src="" class="mx-auto max-h-64 object-contain mb-4 border-2 border-dashed border-emerald-300 p-2 rounded-xl hidden">
-     <p id="qris-belum-diatur" class="text-red-500 font-bold mb-4 hidden">Gambar QRIS belum di-upload di menu Pengaturan!</p>
-     <button onclick="document.getElementById('modal-qris-bayar').style.display='none'" class="w-full bg-slate-800 text-white font-bold py-3 rounded-xl shadow-md">Tutup</button>
+<!-- MODAL QRIS -->
+<div id="modal-qris-bayar" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-[110] hidden items-center justify-center p-5">
+  <div class="bg-white p-7 rounded-3xl w-full max-w-sm text-center shadow-2xl border border-slate-100 animate-fade-in">
+     <h3 class="font-extrabold text-xl mb-1 text-slate-900">Scan QRIS Pembayaran</h3>
+     <p class="text-xs text-slate-500 mb-4">Total Tagihan: <span id="qris-total-bayar" class="font-extrabold text-blue-600 text-lg font-mono"></span></p>
+     <img id="qris-tampil-bayar" src="" class="mx-auto max-h-64 object-contain mb-4 border-2 border-dashed border-emerald-300 p-2 rounded-2xl hidden">
+     <p id="qris-belum-diatur" class="text-rose-500 font-bold text-sm mb-4 hidden">Gambar QRIS belum di-upload di menu Pengaturan!</p>
+     <button onclick="document.getElementById('modal-qris-bayar').style.display='none'" class="w-full bg-slate-900 hover:bg-black text-white font-bold py-3.5 rounded-xl shadow-md transition">Tutup</button>
   </div>
 </div>
 
-<div id="modal-input-master" class="fixed inset-0 bg-black/60 z-[9999] hidden items-center justify-center p-4">
-  <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 text-center">
-    <div class="text-4xl mb-4 text-blue-500"><i class="fa-solid fa-layer-group"></i></div>
-    <h3 id="modal-input-title" class="font-black text-xl mb-2 text-slate-800">Tambah Data</h3>
-    <input type="text" id="input-master-value" class="w-full border-2 border-slate-200 p-3 rounded-xl font-bold text-center mb-6 outline-none focus:border-blue-500" placeholder="Ketik di sini...">
+<!-- MODAL INPUT DATA MASTER -->
+<div id="modal-input-master" class="fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-[9999] hidden items-center justify-center p-4">
+  <div class="bg-white rounded-3xl shadow-2xl max-w-sm w-full p-7 text-center border border-slate-100 animate-fade-in">
+    <div class="w-16 h-16 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center text-3xl mx-auto mb-4 border border-blue-100"><i class="fa-solid fa-layer-group"></i></div>
+    <h3 id="modal-input-title" class="font-extrabold text-xl mb-3 text-slate-900">Tambah Data</h3>
+    <input type="text" id="input-master-value" class="w-full border-2 border-slate-200 p-3.5 rounded-xl font-bold text-center mb-6 outline-none focus:border-blue-500 bg-slate-50" placeholder="Ketik di sini...">
     <input type="hidden" id="input-master-target"><input type="hidden" id="input-master-name">
     <div class="flex gap-3 justify-center">
-      <button onclick="document.getElementById('modal-input-master').classList.replace('flex','hidden')" class="w-1/2 py-2.5 rounded-xl font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">Batal</button>
-      <button onclick="simpanMasterLokal()" class="w-1/2 py-2.5 rounded-xl font-bold bg-blue-600 text-white shadow-md hover:bg-blue-700 transition">Simpan Data</button>
+      <button onclick="document.getElementById('modal-input-master').classList.replace('flex','hidden')" class="w-1/2 py-3 rounded-xl font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">Batal</button>
+      <button onclick="simpanMasterLokal()" class="w-1/2 py-3 rounded-xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-600/25 hover:opacity-95 transition">Simpan Data</button>
     </div>
   </div>
 </div>
 
-<div id="modal-detail-inv" class="fixed inset-0 bg-black/60 z-[110] hidden items-center justify-center p-5">
-   <div class="bg-white p-6 rounded-2xl w-full max-w-lg shadow-2xl flex flex-col max-h-[80vh]">
-     <div class="flex justify-between items-center mb-4 border-b pb-2">
-       <h3 class="font-black text-lg text-blue-700" id="detail-inv-title">Detail Invoice</h3>
-       <button onclick="document.getElementById('modal-detail-inv').classList.replace('flex','hidden')" class="text-red-500 hover:text-red-700"><i class="fa-solid fa-xmark text-xl"></i></button>
+<!-- MODAL DETAIL INVOICE / PO / SURAT JALAN -->
+<div id="modal-detail-inv" class="fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-[110] hidden items-center justify-center p-4">
+   <div class="bg-white p-6 rounded-3xl w-full max-w-xl shadow-2xl flex flex-col max-h-[85vh] border border-slate-100 animate-fade-in">
+     <div class="flex justify-between items-center mb-4 border-b border-slate-100 pb-3">
+       <h3 class="font-extrabold text-lg text-slate-900 flex items-center gap-2" id="detail-inv-title">Detail Invoice</h3>
+       <button onclick="document.getElementById('modal-detail-inv').classList.replace('flex','hidden')" class="w-9 h-9 rounded-xl bg-rose-50 text-rose-500 hover:bg-rose-500 hover:text-white flex items-center justify-center transition"><i class="fa-solid fa-xmark text-lg"></i></button>
      </div>
-     <div class="flex-1 overflow-y-auto mb-4" id="detail-inv-body"></div>
+     <div class="flex-1 overflow-y-auto pr-1" id="detail-inv-body"></div>
    </div>
 </div>
 
 <!-- MODAL UPDATE PWA SPESIAL -->
-<div id="modal-update-pwa" class="fixed inset-0 bg-slate-900/90 backdrop-blur-md z-[99999] hidden items-center justify-center p-4 opacity-0 transition-opacity duration-300">
-  <div class="bg-white rounded-3xl shadow-2xl max-w-sm w-full p-8 text-center relative overflow-hidden transform scale-95 transition-transform duration-300">
-    <div class="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-indigo-500 via-purple-500 to-rose-500"></div>
-    <div class="w-20 h-20 bg-indigo-50 text-indigo-600 rounded-full flex items-center justify-center text-4xl mx-auto mb-5 shadow-inner">
-      <i class="fa-solid fa-cloud-arrow-down animate-bounce"></i>
+<div id="modal-update-pwa" class="fixed inset-0 bg-slate-950/90 backdrop-blur-md z-[99999] hidden items-center justify-center p-4 opacity-0 transition-opacity duration-300">
+  <div class="bg-white rounded-3xl shadow-2xl max-w-sm w-full p-8 text-center relative overflow-hidden transform scale-95 transition-transform duration-300 border border-white/20">
+    <div class="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-blue-600 via-indigo-500 to-amber-400"></div>
+    <div class="w-20 h-20 bg-gradient-to-br from-blue-50 to-indigo-100 text-indigo-600 rounded-3xl flex items-center justify-center text-4xl mx-auto mb-5 shadow-inner border border-indigo-200/60">
+      <i class="fa-solid fa-sparkles animate-pulse"></i>
     </div>
-    <h3 class="font-black text-2xl mb-2 text-gray-800 tracking-tight">Update Tersedia!</h3>
-    <p class="text-sm text-gray-500 mb-6 font-medium">Versi terbaru aplikasi BLANGKON sudah siap. Update sekarang untuk mendapatkan fitur terbaru dan perbaikan sistem tanpa perlu hapus cache manual.</p>
-    <button id="btn-eksekusi-update" onclick="applyUpdate()" class="w-full bg-slate-900 hover:bg-black text-white font-black py-4 rounded-xl shadow-lg transition transform active:scale-95 flex items-center justify-center gap-2 text-lg">
+    <span class="inline-block text-[10px] font-extrabold uppercase tracking-[0.2em] bg-amber-50 text-amber-700 border border-amber-200 px-3 py-1 rounded-full mb-3">Upgrade Tersedia</span>
+    <h3 class="font-extrabold text-2xl mb-2 text-slate-900 tracking-tight">BLANGKON Versi Baru!</h3>
+    <p class="text-sm text-slate-500 mb-6 leading-relaxed font-medium">Tampilan lebih mewah & fitur terbaru (Surat Jalan IMEI & Warna, Tracking Tipe Penjualan, dan Akses Stok All Gudang) sudah siap!</p>
+    <button id="btn-eksekusi-update" onclick="applyUpdate()" class="w-full bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 hover:from-blue-700 hover:to-indigo-700 text-white font-extrabold py-4 rounded-2xl shadow-xl transition transform active:scale-95 flex items-center justify-center gap-2.5 text-base tracking-wide">
       <i class="fa-solid fa-arrows-rotate"></i> UPDATE SEKARANG
     </button>
   </div>
 </div>
 
-<div id="login-screen" class="flex min-h-screen items-center justify-center p-5 relative">
-  <div class="bg-white p-8 rounded-3xl shadow-xl w-full max-w-md border border-slate-100 relative z-10">
-    <div id="login-loader" class="absolute inset-0 bg-white/90 z-20 hidden flex-col items-center justify-center rounded-3xl">
-      <div class="loader mb-3"></div><p class="font-bold text-slate-500 text-sm animate-pulse">Menghubungkan ke API Server...</p>
+<!-- LUXURY LOGIN SCREEN -->
+<div id="login-screen" class="luxury-login-bg flex min-h-screen items-center justify-center p-5 relative">
+  <div class="orb-1"></div>
+  <div class="orb-2"></div>
+
+  <div class="bg-white/95 backdrop-blur-2xl p-8 md:p-10 rounded-[28px] shadow-[0_30px_80px_-20px_rgba(0,0,0,0.65)] w-full max-w-md border border-white/25 relative z-10 overflow-hidden">
+    <div class="absolute top-0 left-0 w-full h-1.5 bg-gradient-to-r from-blue-600 via-indigo-500 to-amber-400"></div>
+    <div id="login-loader" class="absolute inset-0 bg-white/95 backdrop-blur-sm z-20 hidden flex-col items-center justify-center rounded-[28px]">
+      <div class="loader mb-3"></div>
+      <p class="font-extrabold text-slate-700 text-sm tracking-wide animate-pulse">Menghubungkan ke Cloud Server...</p>
     </div>
-    <img src="logo1.png" alt="Logo BLANGKON" class="w-24 h-24 mx-auto mb-4 object-contain drop-shadow-md">
-    <h1 class="text-2xl font-black text-center text-slate-800 tracking-tight">BLANGKON ERP</h1>
-    <p class="text-xs text-center text-slate-400 mb-6 font-bold tracking-widest">SISTEM MANAJEMEN CLOUD</p>
+
+    <div class="flex flex-col items-center mb-7">
+      <div class="w-24 h-24 rounded-3xl bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 p-3.5 shadow-xl shadow-indigo-900/25 border border-white/10 mb-4 flex items-center justify-center">
+        <img src="logo1.png" alt="Logo BLANGKON" class="w-full h-full object-contain drop-shadow-md">
+      </div>
+      <span class="text-[10px] font-extrabold uppercase tracking-[0.24em] text-amber-600 bg-amber-50 border border-amber-200/80 px-3 py-0.5 rounded-full mb-2">Executive Cloud ERP</span>
+      <h1 class="text-2xl md:text-3xl font-extrabold text-center text-slate-900 tracking-tight">BLANGKON ERP</h1>
+      <p class="text-xs text-center text-slate-400 mt-1 font-semibold">Sistem Manajemen Stok, Kasir & Multi-Cabang</p>
+    </div>
     
-    <div id="login-error-msg" class="hidden bg-red-50 text-red-500 text-xs font-bold p-3 rounded-xl mb-4 text-center border border-red-100"></div>
+    <div id="login-error-msg" class="hidden bg-rose-50 text-rose-600 text-xs font-bold p-3.5 rounded-xl mb-4 text-center border border-rose-200"></div>
     <div class="space-y-4" onkeydown="if(event.key === 'Enter') eksekusiLogin()">
-      <div class="relative"><i class="fa-solid fa-user absolute left-4 top-4 text-slate-400"></i><input type="text" id="in-user" class="w-full border border-slate-300 p-3.5 pl-12 rounded-xl focus:border-blue-600 outline-none bg-slate-50 font-bold" placeholder="Username" autocomplete="off"></div>
-      <div class="relative"><i class="fa-solid fa-lock absolute left-4 top-4 text-slate-400"></i><input type="password" id="in-pass" class="w-full border border-slate-300 p-3.5 pl-12 rounded-xl focus:border-blue-600 outline-none bg-slate-50 font-bold" placeholder="Password"></div>
-      <button type="button" onclick="eksekusiLogin()" id="btn-login" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-black text-base rounded-xl py-4 mt-2 shadow-lg transition transform hover:scale-[1.02]">LOGIN SISTEM</button>
-      <div id="btn-install-app" class="hidden w-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-sm rounded-xl py-3 mt-4 shadow-inner transition border border-slate-200 cursor-pointer text-center">
-        <i class="fa-solid fa-download mr-2 text-blue-600"></i> Install Aplikasi ke HP
+      <div>
+        <label class="text-[10px] font-extrabold text-slate-400 uppercase tracking-widest ml-1 mb-1 block">Username Akun</label>
+        <div class="relative">
+          <i class="fa-solid fa-user absolute left-4 top-4 text-slate-400"></i>
+          <input type="text" id="in-user" class="w-full border border-slate-200 p-3.5 pl-12 rounded-2xl focus:border-blue-600 focus:ring-4 focus:ring-blue-500/10 outline-none bg-slate-50/80 focus:bg-white font-bold text-slate-800 transition" placeholder="Masukkan username..." autocomplete="off">
+        </div>
+      </div>
+      <div>
+        <label class="text-[10px] font-extrabold text-slate-400 uppercase tracking-widest ml-1 mb-1 block">Kata Sandi</label>
+        <div class="relative">
+          <i class="fa-solid fa-lock absolute left-4 top-4 text-slate-400"></i>
+          <input type="password" id="in-pass" class="w-full border border-slate-200 p-3.5 pl-12 rounded-2xl focus:border-blue-600 focus:ring-4 focus:ring-blue-500/10 outline-none bg-slate-50/80 focus:bg-white font-bold text-slate-800 transition" placeholder="Masukkan password...">
+        </div>
+      </div>
+      <button type="button" onclick="eksekusiLogin()" id="btn-login" class="w-full bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 hover:from-blue-700 hover:to-indigo-700 text-white font-extrabold text-sm tracking-wider uppercase rounded-2xl py-4 mt-2 shadow-xl shadow-blue-600/30 transition transform hover:-translate-y-0.5 active:scale-[0.98] flex items-center justify-center gap-2">
+        <i class="fa-solid fa-right-to-bracket"></i> MASUK KE SISTEM
+      </button>
+      <div id="btn-install-app" class="hidden w-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-2xl py-3.5 mt-3 transition border border-slate-200 cursor-pointer text-center">
+        <i class="fa-solid fa-mobile-screen-button mr-2 text-blue-600"></i> Install Aplikasi BLANGKON ke HP
       </div>
     </div>
   </div>
 </div>
 
-<div id="app-screen" class="hidden h-screen w-full">
-  <aside class="hidden md:flex flex-col w-64 bg-slate-900 text-slate-400 shadow-2xl z-20 transition-all">
-    <div class="p-6 font-black text-xl flex items-center gap-3 text-white border-b border-white/5"><img src="logo1.png" alt="Logo" class="w-8 h-8 object-contain">BLANGKON</div>
-    <nav class="flex-1 p-4 overflow-y-auto text-sm font-bold space-y-1" id="desktop-nav">
-      <div class="menu-sidebar active p-3 flex gap-3 items-center" onclick="navigasi('dashboard')"><i class="fa-solid fa-chart-pie w-5 text-center"></i> Dashboard</div>
-      <div class="menu-sidebar p-3 flex gap-3 items-center" onclick="navigasi('pos')"><i class="fa-solid fa-cash-register w-5 text-center"></i> POS Kasir</div>
-      <div class="menu-sidebar p-3 flex gap-3 items-center" onclick="navigasi('penjualan')"><i class="fa-solid fa-bag-shopping w-5 text-center text-emerald-300"></i> Penjualan / SO</div>
-      <div class="menu-sidebar p-3 flex gap-3 items-center" onclick="navigasi('produk')"><i class="fa-solid fa-box-open w-5 text-center text-orange-300"></i> Produk Master</div>
-      <div class="menu-sidebar p-3 flex gap-3 items-center" onclick="navigasi('stok')"><i class="fa-solid fa-cubes-stacked w-5 text-center"></i> Kelola Stok</div>
-      <div class="menu-sidebar admin-only p-3 flex gap-3 items-center" onclick="navigasi('pelanggan')"><i class="fa-solid fa-users w-5 text-center text-cyan-300"></i> Pelanggan</div>
-      <div class="menu-sidebar admin-only p-3 flex gap-3 items-center" onclick="navigasi('supplier')"><i class="fa-solid fa-truck-fast w-5 text-center text-yellow-300"></i> Supplier</div>
-      <div class="menu-sidebar p-3 flex gap-3 items-center" onclick="navigasi('pembelian')"><i class="fa-solid fa-file-invoice w-5 text-center"></i> Pembelian (PO)</div>
-      <div class="menu-sidebar admin-only p-3 flex gap-3 items-center" onclick="navigasi('laporan')"><i class="fa-solid fa-chart-line w-5 text-center text-purple-300"></i> Laporan Bisnis</div>
-      <div class="menu-sidebar admin-only p-3 flex gap-3 items-center" onclick="navigasi('keuangan')"><i class="fa-solid fa-wallet w-5 text-center text-blue-300"></i> Keuangan</div>
-      <div class="menu-sidebar admin-only p-3 flex gap-3 items-center border-t border-white/5 pt-4 mt-2" onclick="navigasi('datamaster')"><i class="fa-solid fa-database w-5 text-center"></i> Data Master</div>
-      <div class="menu-sidebar admin-only p-3 flex gap-3 items-center" onclick="navigasi('pengaturan')"><i class="fa-solid fa-sliders w-5 text-center text-slate-300"></i> Pengaturan</div>
-      <div class="menu-sidebar p-3 flex gap-3 items-center" onclick="navigasi('akun')"><i class="fa-solid fa-user-shield w-5 text-center text-pink-300"></i> Profil Akun</div>
+<!-- MAIN APPLICATION SHELL -->
+<div id="app-screen" class="hidden h-screen w-full overflow-hidden">
+  <!-- LUXURY SIDEBAR -->
+  <aside class="hidden md:flex flex-col w-68 lg:w-72 luxury-sidebar text-slate-400 shadow-2xl z-20 transition-all shrink-0">
+    <div class="px-6 py-5 flex items-center justify-between border-b border-white/10">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500/20 to-amber-500/20 border border-white/15 p-1.5 flex items-center justify-center shadow-inner">
+          <img src="logo1.png" alt="Logo" class="w-full h-full object-contain">
+        </div>
+        <div>
+          <span class="font-extrabold text-lg text-white tracking-tight block leading-none">BLANGKON</span>
+          <span class="text-[9px] font-extrabold text-amber-400 uppercase tracking-[0.22em]">Executive ERP</span>
+        </div>
+      </div>
+      <span class="text-[9px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-400/25">PRO</span>
+    </div>
+
+    <nav class="flex-1 px-4 py-3 overflow-y-auto text-[13px] font-semibold space-y-0.5" id="desktop-nav">
+      <div class="nav-section-label">Utama</div>
+      <div class="menu-sidebar active px-3.5 py-2.5 flex gap-3 items-center" onclick="navigasi('dashboard')"><i class="fa-solid fa-chart-pie w-5 text-center text-sky-400"></i> Dashboard</div>
+      <div class="menu-sidebar px-3.5 py-2.5 flex gap-3 items-center" onclick="navigasi('pos')"><i class="fa-solid fa-cash-register w-5 text-center text-blue-400"></i> POS Kasir</div>
+      <div class="menu-sidebar px-3.5 py-2.5 flex gap-3 items-center" onclick="navigasi('penjualan')"><i class="fa-solid fa-bag-shopping w-5 text-center text-emerald-400"></i> Penjualan / SO</div>
+
+      <div class="nav-section-label">Inventaris & Gudang</div>
+      <div class="menu-sidebar px-3.5 py-2.5 flex gap-3 items-center" onclick="navigasi('produk')"><i class="fa-solid fa-box-open w-5 text-center text-amber-400"></i> Produk Master</div>
+      <div class="menu-sidebar px-3.5 py-2.5 flex gap-3 items-center" onclick="navigasi('stok')"><i class="fa-solid fa-cubes-stacked w-5 text-center text-indigo-400"></i> Kelola Stok</div>
+      <div class="menu-sidebar px-3.5 py-2.5 flex gap-3 items-center" onclick="navigasi('pembelian')"><i class="fa-solid fa-file-invoice w-5 text-center text-violet-400"></i> Pembelian (PO)</div>
+
+      <div class="nav-section-label">Relasi & Finansial</div>
+      <div class="menu-sidebar admin-only px-3.5 py-2.5 flex gap-3 items-center" onclick="navigasi('pelanggan')"><i class="fa-solid fa-users w-5 text-center text-cyan-400"></i> Pelanggan</div>
+      <div class="menu-sidebar admin-only px-3.5 py-2.5 flex gap-3 items-center" onclick="navigasi('supplier')"><i class="fa-solid fa-truck-fast w-5 text-center text-yellow-400"></i> Supplier</div>
+      <div class="menu-sidebar admin-only px-3.5 py-2.5 flex gap-3 items-center" onclick="navigasi('laporan')"><i class="fa-solid fa-chart-line w-5 text-center text-fuchsia-400"></i> Laporan Bisnis</div>
+      <div class="menu-sidebar admin-only px-3.5 py-2.5 flex gap-3 items-center" onclick="navigasi('keuangan')"><i class="fa-solid fa-wallet w-5 text-center text-teal-400"></i> Keuangan</div>
+
+      <div class="nav-section-label">Sistem</div>
+      <div class="menu-sidebar admin-only px-3.5 py-2.5 flex gap-3 items-center" onclick="navigasi('datamaster')"><i class="fa-solid fa-database w-5 text-center text-slate-300"></i> Data Master</div>
+      <div class="menu-sidebar admin-only px-3.5 py-2.5 flex gap-3 items-center" onclick="navigasi('pengaturan')"><i class="fa-solid fa-sliders w-5 text-center text-slate-300"></i> Pengaturan</div>
+      <div class="menu-sidebar px-3.5 py-2.5 flex gap-3 items-center" onclick="navigasi('akun')"><i class="fa-solid fa-user-shield w-5 text-center text-rose-400"></i> Profil Akun</div>
     </nav>
-    <div class="p-6 border-t border-white/5 relative">
-      <p id="ui-role" class="text-[10px] font-black text-blue-500 uppercase tracking-widest">ROLE</p>
-      <p id="ui-user" class="font-bold text-sm text-white truncate w-40">Username</p>
-      <div onclick="bukaModalConfirm('Logout', 'Yakin ingin keluar?', 'logout', prosesLogout)" class="absolute right-6 bottom-6 text-slate-500 hover:text-red-500 cursor-pointer transition"><i class="fa-solid fa-power-off text-lg"></i></div>
+
+    <div class="p-4 border-t border-white/10">
+      <div class="bg-white/5 border border-white/10 rounded-2xl p-3.5 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-3 overflow-hidden">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white font-extrabold flex items-center justify-center text-sm shadow-lg shadow-blue-600/30 shrink-0">
+            <i class="fa-solid fa-user-tie"></i>
+          </div>
+          <div class="overflow-hidden">
+            <p id="ui-role" class="text-[9px] font-extrabold text-amber-400 uppercase tracking-widest truncate">ROLE</p>
+            <p id="ui-user" class="font-bold text-sm text-white truncate">Username</p>
+          </div>
+        </div>
+        <button onclick="bukaModalConfirm('Logout', 'Yakin ingin keluar dari sistem?', 'logout', prosesLogout)" class="w-9 h-9 rounded-xl bg-rose-500/10 text-rose-400 hover:bg-rose-500 hover:text-white flex items-center justify-center transition shrink-0" title="Keluar Aplikasi"><i class="fa-solid fa-power-off text-sm"></i></button>
+      </div>
     </div>
   </aside>
 
-  <main class="flex-1 flex flex-col h-screen overflow-y-auto bg-slate-50 relative pb-20 md:pb-0">
-    <header class="bg-white shadow-sm px-4 md:px-6 py-4 sticky top-0 z-30 flex justify-between items-center border-b border-slate-100">
-      <div class="flex items-center gap-4">
-        <button onclick="toggleMobileMenu()" class="md:hidden text-slate-500 hover:text-blue-600 text-xl transition"><i class="fa-solid fa-bars"></i></button>
-        <h2 id="ui-title" class="text-lg md:text-xl font-black text-slate-800 tracking-tight">Dashboard</h2>
+  <!-- MAIN CONTENT AREA -->
+  <main class="flex-1 flex flex-col h-screen overflow-y-auto relative pb-24 md:pb-0">
+    <header class="luxury-header px-4 md:px-7 py-3.5 sticky top-0 z-30 flex justify-between items-center">
+      <div class="flex items-center gap-3.5">
+        <button onclick="toggleMobileMenu()" class="md:hidden w-10 h-10 rounded-xl bg-slate-100 hover:bg-blue-50 text-slate-600 hover:text-blue-600 flex items-center justify-center text-lg transition"><i class="fa-solid fa-bars"></i></button>
+        <div>
+          <h2 id="ui-title" class="text-lg md:text-xl font-extrabold text-slate-900 tracking-tight leading-tight">Dashboard</h2>
+          <p id="ui-header-sub" class="text-[11px] font-semibold text-slate-400 hidden sm:block">BLANGKON Executive Cloud System</p>
+        </div>
       </div>
-      <div class="flex items-center gap-2 md:gap-3">
-        <button id="btn-bt-connect" onclick="connectBluetoothNative()" class="text-[10px] md:text-xs font-bold text-white bg-indigo-500 px-3 py-1.5 rounded-md shadow hover:bg-indigo-600 transition flex items-center gap-1.5"><i class="fa-brands fa-bluetooth"></i> <span id="bt-status-text" class="hidden sm:inline">Connect BT</span></button>
-        <button id="sync-status" onclick="syncDataLiveBackground()" class="text-[10px] md:text-xs font-bold text-slate-500 bg-slate-200 hover:bg-slate-300 transition px-3 py-1.5 rounded-md flex items-center gap-1.5 cursor-pointer"><i class="fa-solid fa-rotate"></i> <span class="hidden sm:inline">Sync Manual</span></button>
+      <div class="flex items-center gap-2 md:gap-2.5">
+        <span id="ui-cabang-pill" class="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-extrabold text-slate-700 bg-slate-100 border border-slate-200/90 px-3 py-1.5 rounded-full uppercase tracking-wide"><i class="fa-solid fa-store text-blue-600"></i> <span id="ui-cabang-text">Pusat</span></span>
+        <button id="btn-bt-connect" onclick="connectBluetoothNative()" class="text-[11px] font-bold text-white bg-gradient-to-r from-indigo-600 to-blue-600 px-3.5 py-2 rounded-xl shadow-md shadow-indigo-500/20 hover:opacity-95 transition flex items-center gap-1.5 active:scale-95"><i class="fa-brands fa-bluetooth"></i> <span id="bt-status-text" class="hidden sm:inline">Connect BT</span></button>
+        <button id="sync-status" onclick="syncDataLiveBackground()" class="text-[11px] font-bold text-slate-700 bg-white border border-slate-200 hover:border-blue-300 hover:bg-blue-50/50 transition px-3.5 py-2 rounded-xl shadow-sm flex items-center gap-1.5 cursor-pointer active:scale-95"><i class="fa-solid fa-rotate text-blue-600"></i> <span class="hidden sm:inline">Sync Live</span></button>
       </div>
     </header>
-    <div id="inline-global-notif" class="hidden mx-6 mt-4 p-3 rounded-xl text-sm font-bold flex items-center justify-between shadow-sm"><div class="flex items-center gap-2"><i id="ign-icon"></i> <span id="ign-text"></span></div><button onclick="document.getElementById('inline-global-notif').classList.add('hidden')"><i class="fa-solid fa-xmark"></i></button></div>
-    <div id="main-content-area" class="p-4 md:p-6 w-full max-w-7xl mx-auto flex-1 flex flex-col relative"></div>
+
+    <div id="inline-global-notif" class="hidden mx-4 md:mx-7 mt-4 p-3.5 rounded-2xl text-xs md:text-sm font-bold flex items-center justify-between shadow-lg"><div class="flex items-center gap-2.5"><i id="ign-icon"></i> <span id="ign-text"></span></div><button onclick="document.getElementById('inline-global-notif').classList.add('hidden')" class="opacity-70 hover:opacity-100 ml-3"><i class="fa-solid fa-xmark"></i></button></div>
+
+    <div id="main-content-area" class="p-4 md:p-7 w-full max-w-[1440px] mx-auto flex-1 flex flex-col relative"></div>
   </main>
 
-  <div class="md:hidden fixed bottom-0 w-full bg-white border-t border-slate-200 flex justify-around p-3 pb-5 shadow-[0_-10px_20px_-5px_rgba(0,0,0,0.05)] z-20">
-    <div class="text-center text-slate-400 hover:text-blue-600 cursor-pointer" onclick="navigasi('dashboard')"><i class="fa-solid fa-chart-pie text-xl mb-1 block"></i><span class="text-[10px] font-bold">Beranda</span></div>
-    <div class="text-center text-slate-400 hover:text-blue-600 cursor-pointer" onclick="navigasi('pos')"><i class="fa-solid fa-cash-register text-xl mb-1 block"></i><span class="text-[10px] font-bold">POS</span></div>
-    <div class="text-center text-slate-400 hover:text-blue-600 cursor-pointer" onclick="navigasi('stok')"><i class="fa-solid fa-cubes-stacked text-xl mb-1 block"></i><span class="text-[10px] font-bold">Stok</span></div>
-    <div class="text-center text-slate-400 hover:text-blue-600 cursor-pointer admin-only" onclick="navigasi('penjualan')"><i class="fa-solid fa-bag-shopping text-xl mb-1 block"></i><span class="text-[10px] font-bold">Transaksi</span></div>
+  <!-- MOBILE FLOATING LUXURY DOCK -->
+  <div class="md:hidden fixed bottom-0 w-full luxury-mobile-dock flex justify-around py-2.5 pb-4 px-2 shadow-[0_-15px_30px_-5px_rgba(0,0,0,0.3)] z-30">
+    <div class="mobile-dock-item text-center cursor-pointer px-3 py-1 rounded-xl" onclick="navigasi('dashboard')"><i class="fa-solid fa-chart-pie text-lg mb-0.5 block"></i><span class="text-[10px] font-bold">Beranda</span></div>
+    <div class="mobile-dock-item text-center cursor-pointer px-3 py-1 rounded-xl" onclick="navigasi('pos')"><i class="fa-solid fa-cash-register text-lg mb-0.5 block"></i><span class="text-[10px] font-bold">POS</span></div>
+    <div class="mobile-dock-item text-center cursor-pointer px-3 py-1 rounded-xl" onclick="navigasi('stok')"><i class="fa-solid fa-cubes-stacked text-lg mb-0.5 block"></i><span class="text-[10px] font-bold">Stok</span></div>
+    <div class="mobile-dock-item text-center cursor-pointer px-3 py-1 rounded-xl" onclick="navigasi('penjualan')"><i class="fa-solid fa-bag-shopping text-lg mb-0.5 block"></i><span class="text-[10px] font-bold">Tracking</span></div>
+    <div class="mobile-dock-item text-center cursor-pointer px-3 py-1 rounded-xl" onclick="navigasi('akun')"><i class="fa-solid fa-user-shield text-lg mb-0.5 block"></i><span class="text-[10px] font-bold">Akun</span></div>
   </div>
 </div>
 
