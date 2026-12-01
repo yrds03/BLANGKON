@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sanstech-erp-v30'; 
+const CACHE_NAME = 'sanstech-erp-v31'; 
 const urlsToCache = [
   './',
   './index.html',

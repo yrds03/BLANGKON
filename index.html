@@ -324,6 +324,66 @@
    </div>
 </div>
 
+<!-- MODAL EDIT AKUN KARYAWAN (KHUSUS SUPERADMIN) -->
+<div id="modal-edit-akun" class="fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-[9998] hidden items-center justify-center p-4">
+  <div class="bg-white p-6 rounded-3xl w-full max-w-2xl shadow-2xl flex flex-col max-h-[90vh] border border-slate-100 animate-fade-in">
+    <div class="flex justify-between items-center mb-4 border-b border-slate-100 pb-3">
+      <div>
+        <h3 class="font-extrabold text-lg text-slate-900 flex items-center gap-2"><i class="fa-solid fa-user-pen text-blue-600"></i> Edit Akun Karyawan</h3>
+        <p class="text-[11px] font-semibold text-slate-400">Ubah jabatan, cabang gudang, status aktif, hak akses menu, atau reset password</p>
+      </div>
+      <button onclick="tutupModalEditAkun()" class="w-9 h-9 rounded-xl bg-rose-50 text-rose-500 hover:bg-rose-500 hover:text-white flex items-center justify-center transition"><i class="fa-solid fa-xmark text-lg"></i></button>
+    </div>
+    <div class="flex-1 overflow-y-auto pr-1 space-y-4">
+      <div id="edit-akun-notif" class="hidden text-xs font-bold p-3 rounded-xl border"></div>
+      <input type="hidden" id="edit-ak-old-user">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider">Username (ID Login)</label>
+          <input type="text" id="edit-ak-user" class="w-full border border-slate-200 p-2.5 rounded-xl mt-1 text-sm font-bold bg-slate-100 text-slate-500 cursor-not-allowed outline-none" readonly>
+        </div>
+        <div>
+          <label class="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider">ID Karyawan</label>
+          <input type="text" id="edit-ak-id" placeholder="Cth: ID-RZK" class="w-full border border-slate-300 p-2.5 rounded-xl mt-1 text-sm font-bold bg-white focus:border-blue-500 outline-none">
+        </div>
+        <div>
+          <label class="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider">Role / Jabatan</label>
+          <select id="edit-ak-role" class="w-full border border-slate-300 p-2.5 rounded-xl mt-1 text-sm font-bold bg-white focus:border-blue-500 outline-none"></select>
+        </div>
+        <div>
+          <label class="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider">Akses Cabang / Gudang</label>
+          <select id="edit-ak-cabang" class="w-full border border-slate-300 p-2.5 rounded-xl mt-1 text-sm font-bold bg-white focus:border-blue-500 outline-none"></select>
+        </div>
+        <div>
+          <label class="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider">Status Akun</label>
+          <select id="edit-ak-status" class="w-full border border-slate-300 p-2.5 rounded-xl mt-1 text-sm font-bold bg-white focus:border-blue-500 outline-none">
+            <option value="Aktif">Aktif</option>
+            <option value="Nonaktif">Nonaktif (Blokir Login)</option>
+          </select>
+        </div>
+        <div>
+          <label class="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider">Reset Password Baru (Opsional)</label>
+          <input type="password" id="edit-ak-pass" placeholder="Kosongkan jika tidak ubah" class="w-full border border-slate-300 p-2.5 rounded-xl mt-1 text-sm font-bold bg-white focus:border-blue-500 outline-none" autocomplete="new-password">
+        </div>
+      </div>
+      <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200">
+        <div class="flex justify-between items-center mb-2 border-b border-slate-200 pb-2">
+          <label class="text-[10px] font-extrabold text-blue-700 uppercase tracking-wider">Hak Akses Menu (Centang yang diizinkan)</label>
+          <div class="flex gap-2">
+            <button type="button" onclick="pilihPresetAksesEdit('all_stok')" class="text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 px-2 py-0.5 rounded-lg hover:bg-indigo-600 hover:text-white transition">Preset Cek Stok</button>
+            <button type="button" onclick="pilihPresetAksesEdit('all')" class="text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-lg hover:bg-emerald-600 hover:text-white transition">Pilih Semua</button>
+          </div>
+        </div>
+        <div id="edit-ak-akses-wrap" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+      </div>
+    </div>
+    <div class="flex gap-3 mt-5 pt-3 border-t border-slate-100">
+      <button type="button" onclick="tutupModalEditAkun()" class="w-1/3 py-3 rounded-xl font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition text-sm">Batal</button>
+      <button type="button" id="btn-simpan-edit-akun" onclick="simpanEditAkun()" class="w-2/3 py-3 rounded-xl font-extrabold bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-600/25 hover:opacity-95 transition text-sm flex items-center justify-center gap-2"><i class="fa-solid fa-floppy-disk"></i> Simpan Perubahan Akun</button>
+    </div>
+  </div>
+</div>
+
 <!-- MODAL UPDATE PWA SPESIAL -->
 <div id="modal-update-pwa" class="fixed inset-0 bg-slate-950/90 backdrop-blur-md z-[99999] hidden items-center justify-center p-4 opacity-0 transition-opacity duration-300">
   <div class="bg-white rounded-3xl shadow-2xl max-w-sm w-full p-8 text-center relative overflow-hidden transform scale-95 transition-transform duration-300 border border-white/20">
@@ -413,7 +473,7 @@
       <div class="nav-section-label">Inventaris & Gudang</div>
       <div class="menu-sidebar px-3.5 py-2.5 flex gap-3 items-center" onclick="navigasi('produk')"><i class="fa-solid fa-box-open w-5 text-center text-amber-400"></i> Produk Master</div>
       <div class="menu-sidebar px-3.5 py-2.5 flex gap-3 items-center" onclick="navigasi('stok')"><i class="fa-solid fa-cubes-stacked w-5 text-center text-indigo-400"></i> Kelola Stok</div>
-      <div class="menu-sidebar px-3.5 py-2.5 flex gap-3 items-center" onclick="navigasi('pembelian')"><i class="fa-solid fa-file-invoice w-5 text-center text-violet-400"></i> Pembelian (PO)</div>
+      <div class="menu-sidebar admin-only px-3.5 py-2.5 flex gap-3 items-center" onclick="navigasi('pembelian')"><i class="fa-solid fa-file-invoice w-5 text-center text-violet-400"></i> Pembelian (PO)</div>
 
       <div class="nav-section-label">Relasi & Finansial</div>
       <div class="menu-sidebar admin-only px-3.5 py-2.5 flex gap-3 items-center" onclick="navigasi('pelanggan')"><i class="fa-solid fa-users w-5 text-center text-cyan-400"></i> Pelanggan</div>

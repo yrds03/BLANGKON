@@ -131,6 +131,22 @@ function getNamaPelanggan(idOrName) {
     return plg ? `${plg.Nama_Pelanggan} (${plg.ID_Pelanggan})` : String(idOrName);
 }
 
+function getRoleNorm(r) {
+    return String(r !== undefined ? r : (state.role || '')).toUpperCase().replace(/\s+/g, '');
+}
+function isSuperAdmin() {
+    return getRoleNorm() === 'SUPERADMIN';
+}
+function isAdminOrAbove() {
+    let r = getRoleNorm();
+    return r === 'SUPERADMIN' || r === 'ADMIN';
+}
+async function sha256Hex(text) {
+    const data = new TextEncoder().encode(String(text));
+    const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+    return Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
 function getAkunAktif() {
     if (!state.data || !Array.isArray(state.data.akun) || !state.user) return null;
     let uLow = String(state.user).trim().toLowerCase();
@@ -138,8 +154,7 @@ function getAkunAktif() {
 }
 
 function canViewAllStock() {
-    let roleNorm = String(state.role || '').toUpperCase().replace(/\s+/g, '');
-    if (roleNorm === 'SUPERADMIN') return true;
+    if (isSuperAdmin()) return true;
     let cabNorm = String(state.cabang || '').toUpperCase().trim();
     if (cabNorm === 'SEMUA' || cabNorm === 'ALL' || cabNorm === 'ALL GUDANG') return true;
     let usrNorm = String(state.user || '').toUpperCase().trim();
@@ -157,27 +172,55 @@ function canViewAllStock() {
 }
 
 function isMenuAllowed(menuId) {
-    let roleNorm = String(state.role || '').toUpperCase().replace(/\s+/g, '');
-    if (roleNorm === 'SUPERADMIN') return true;
+    if (isSuperAdmin()) return true;
     if (menuId === 'akun') return true;
     let myAkun = getAkunAktif();
     let akses = (myAkun && myAkun.Akses_Menu) ? String(myAkun.Akses_Menu).split(',').map(s => s.trim()).filter(Boolean) : null;
     if (akses && akses.length > 0) {
         return akses.includes(menuId);
     }
-    const adminOnlyMenus = ['pelanggan', 'supplier', 'laporan', 'keuangan', 'datamaster', 'pengaturan'];
-    if (roleNorm === 'KASIR' && adminOnlyMenus.includes(menuId)) return false;
+    const adminOnlyMenus = ['pembelian', 'pelanggan', 'supplier', 'laporan', 'keuangan', 'datamaster', 'pengaturan'];
+    if (!isAdminOrAbove() && adminOnlyMenus.includes(menuId)) return false;
     return true;
 }
 
+function getDefaultAllowedMenu() {
+    const order = ['dashboard', 'stok', 'produk', 'penjualan', 'pos', 'akun'];
+    for (let m of order) {
+        if (isMenuAllowed(m)) return m;
+    }
+    return 'akun';
+}
+
+function updateNavSectionHeaders(navEl) {
+    if (!navEl) return;
+    let children = Array.from(navEl.children);
+    for (let i = 0; i < children.length; i++) {
+        let el = children[i];
+        if (!el.classList.contains('nav-section-label')) continue;
+        let hasVisible = false;
+        for (let j = i + 1; j < children.length; j++) {
+            let nxt = children[j];
+            if (nxt.classList.contains('nav-section-label')) break;
+            if (nxt.classList.contains('menu-sidebar') && nxt.style.display !== 'none') {
+                hasVisible = true;
+                break;
+            }
+        }
+        el.style.display = hasVisible ? '' : 'none';
+    }
+}
+
 function applyRoleVisibility() {
-    let roleNorm = String(state.role || '').toUpperCase().replace(/\s+/g, '');
-    let myAkun = getAkunAktif();
-    let akses = (myAkun && myAkun.Akses_Menu) ? String(myAkun.Akses_Menu).split(',').map(s => s.trim()).filter(Boolean) : null;
+    let adminLevel = isAdminOrAbove();
     let isAllStock = canViewAllStock();
 
     document.querySelectorAll('#main-content-area .admin-only').forEach(el => {
-        el.style.display = (roleNorm === 'KASIR') ? 'none' : '';
+        el.style.display = adminLevel ? '' : 'none';
+    });
+
+    document.querySelectorAll('#main-content-area .superadmin-only').forEach(el => {
+        el.style.display = isSuperAdmin() ? '' : 'none';
     });
 
     document.querySelectorAll('.menu-sidebar').forEach(el => {
@@ -185,19 +228,12 @@ function applyRoleVisibility() {
         let mMatch = onclk.match(/navigasi\('([^']+)'\)/);
         if (mMatch) {
             let mId = mMatch[1];
-            if (roleNorm === 'SUPERADMIN' || mId === 'akun') {
-                el.style.display = 'flex';
-            } else if (akses && akses.length > 0) {
-                el.style.display = akses.includes(mId) ? 'flex' : 'none';
-            } else {
-                if (roleNorm === 'KASIR' && el.classList.contains('admin-only')) {
-                    el.style.display = 'none';
-                } else {
-                    el.style.display = 'flex';
-                }
-            }
+            el.style.display = isMenuAllowed(mId) ? 'flex' : 'none';
         }
     });
+
+    updateNavSectionHeaders(document.getElementById('desktop-nav'));
+    updateNavSectionHeaders(document.getElementById('mobile-menu-container'));
 
     document.querySelectorAll('.mobile-dock-item').forEach(el => {
         let onclk = el.getAttribute('onclick') || '';
@@ -213,7 +249,7 @@ function applyRoleVisibility() {
 
     let cabTextEl = document.getElementById('ui-cabang-text');
     if (cabTextEl) {
-        cabTextEl.innerText = isAllStock && roleNorm !== 'SUPERADMIN' ? `ALL GUDANG` : (state.cabang || 'Pusat');
+        cabTextEl.innerText = isAllStock && !isSuperAdmin() ? `ALL GUDANG` : (state.cabang || 'Pusat');
     }
 }
 
@@ -700,32 +736,39 @@ function prosesLogout() {
     document.getElementById('in-pass').value = ""; 
 }
 
-function navigasi(menuId) { 
+function navigasi(menuId, subTab) { 
     if (!isMenuAllowed(menuId)) {
         showInlineNotif('error', 'Akses ditolak! Akun Anda tidak memiliki izin untuk membuka menu tersebut.');
-        menuId = isMenuAllowed('dashboard') ? 'dashboard' : 'pos';
+        menuId = getDefaultAllowedMenu();
+        subTab = null;
     }
     state.activeMenu = menuId; localStorage.setItem('sanstech_active_menu', menuId); 
     const menuTitles = { dashboard: "Dashboard", pos: "Sistem Kasir", penjualan: "Penjualan / SO", produk: "Produk Master", stok: "Kelola Stok", pelanggan: "Pelanggan", supplier: "Supplier", pembelian: "Pembelian (PO)", laporan: "Laporan & Analisis", keuangan: "Keuangan", datamaster: "Data Master", pengaturan: "Pengaturan", akun: "Profil Akun" };
     document.getElementById('ui-title').innerText = menuTitles[menuId] || "Aplikasi"; document.getElementById('inline-global-notif').classList.add('hidden'); document.querySelectorAll('.menu-sidebar').forEach(el => el.classList.remove('active')); 
     let actEl = document.querySelector(`#desktop-nav .menu-sidebar[onclick*="navigasi('${menuId}')"]`); if(actEl) actEl.classList.add('active'); 
     let actElMob = document.querySelector(`#mobile-menu-container .menu-sidebar[onclick*="navigasi('${menuId}')"]`); if(actElMob) actElMob.classList.add('active'); 
-    renderModulAktif(); 
+    renderModulAktif(subTab); 
 }
 
-function renderModulAktif() {
+function renderModulAktif(subTab) {
     let area = document.getElementById('main-content-area'); area.innerHTML = ""; 
     try {
         if (!isMenuAllowed(state.activeMenu)) {
-            state.activeMenu = isMenuAllowed('dashboard') ? 'dashboard' : 'pos';
+            state.activeMenu = getDefaultAllowedMenu();
             localStorage.setItem('sanstech_active_menu', state.activeMenu);
         }
         switch(state.activeMenu) { 
             case 'dashboard': area.innerHTML = viewDashboard(); renderChartDasbor(); break; 
             case 'pos': area.innerHTML = viewPOS(); renderKeranjangPOS(); setPilihanPelanggan(); break; 
-            case 'penjualan': area.innerHTML = viewPenjualan(); filterPenjualanUI(); break; 
+            case 'penjualan': area.innerHTML = viewPenjualan(); filterPenjualanUI(); if(subTab === 'so') gantiTabPenjualan('so'); break; 
             case 'produk': area.innerHTML = viewProduk(); filterProdukUI(); break; 
-            case 'stok': area.innerHTML = viewStok(); filterStokUI(); renderKeranjangTransfer(); renderRiwayatSuratJalan(); break; 
+            case 'stok': 
+                area.innerHTML = viewStok(); filterStokUI(); renderKeranjangTransfer(); renderRiwayatSuratJalan(); 
+                if (subTab) {
+                    let tabEl = document.querySelector(`#main-content-area .tab-custom[onclick*="switchStokTab('${subTab}'"]`);
+                    if (tabEl) switchStokTab(subTab, tabEl);
+                }
+                break; 
             case 'pelanggan': area.innerHTML = viewPelanggan(); filterPelangganUI(); break; 
             case 'supplier': area.innerHTML = viewSupplier(); filterSupplierUI(); break; 
             case 'pembelian': area.innerHTML = viewPembelian(); renderKeranjangPO(); break; 
@@ -768,7 +811,22 @@ function bukaAppScreen() {
 
 function toggleMobileMenu() {
     let mSidebar = document.getElementById('mobile-sidebar');
-    if(mSidebar.classList.contains('hidden')) { mSidebar.classList.remove('hidden'); mSidebar.style.display = 'flex'; document.getElementById('mobile-menu-container').innerHTML = document.getElementById('desktop-nav').innerHTML; let items = document.getElementById('mobile-menu-container').querySelectorAll('.menu-sidebar'); items.forEach(item => { let originalClick = item.getAttribute('onclick'); if(originalClick && !originalClick.includes('toggleMobileMenu')) { item.setAttribute('onclick', `toggleMobileMenu(); ${originalClick}`); } }); } else { mSidebar.classList.add('hidden'); mSidebar.style.display = 'none'; }
+    if(mSidebar.classList.contains('hidden')) {
+        mSidebar.classList.remove('hidden');
+        mSidebar.style.display = 'flex';
+        document.getElementById('mobile-menu-container').innerHTML = document.getElementById('desktop-nav').innerHTML;
+        let items = document.getElementById('mobile-menu-container').querySelectorAll('.menu-sidebar');
+        items.forEach(item => {
+            let originalClick = item.getAttribute('onclick');
+            if(originalClick && !originalClick.includes('toggleMobileMenu')) {
+                item.setAttribute('onclick', `toggleMobileMenu(); ${originalClick}`);
+            }
+        });
+        applyRoleVisibility();
+    } else {
+        mSidebar.classList.add('hidden');
+        mSidebar.style.display = 'none';
+    }
 }
 
 // ====================================================================
@@ -818,10 +876,24 @@ function viewDashboard() {
     });
 
     let totalStokReady = (state.data.produk || []).reduce((acc, p) => acc + Math.max(0, parseFloat(p.Stok_Saat_Ini || 0)), 0);
+    let totalTipeReady = (state.data.produk || []).filter(p => parseFloat(p.Stok_Saat_Ini || 0) > 0).length;
+    let adminLevel = isAdminOrAbove();
     let tglDisplay = dNow.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
     let badgeAkses = canViewAllStock()
         ? `<span class="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-widest bg-amber-400/15 text-amber-300 border border-amber-400/30 px-3 py-1 rounded-full"><i class="fa-solid fa-earth-asia"></i> All Gudang Ready</span>`
         : `<span class="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-widest bg-sky-400/15 text-sky-300 border border-sky-400/30 px-3 py-1 rounded-full"><i class="fa-solid fa-store"></i> ${escapeHtml(state.cabang)}</span>`;
+
+    let heroBtns = '';
+    if (isMenuAllowed('pos')) heroBtns += `<button onclick="navigasi('pos')" class="bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-600 hover:to-indigo-700 text-white font-extrabold text-xs px-5 py-3 rounded-2xl shadow-lg shadow-blue-600/30 transition transform hover:-translate-y-0.5 flex items-center gap-2"><i class="fa-solid fa-cash-register"></i> Buka POS Kasir</button>`;
+    if (isMenuAllowed('penjualan')) heroBtns += `<button onclick="navigasi('penjualan')" class="bg-white/10 hover:bg-white/20 text-white border border-white/15 font-extrabold text-xs px-5 py-3 rounded-2xl backdrop-blur-md transition transform hover:-translate-y-0.5 flex items-center gap-2"><i class="fa-solid fa-magnifying-glass-chart text-emerald-300"></i> Tracking Penjualan</button>`;
+    if (isMenuAllowed('stok')) heroBtns += `<button onclick="navigasi('stok')" class="bg-white/10 hover:bg-white/20 text-white border border-white/15 font-extrabold text-xs px-5 py-3 rounded-2xl backdrop-blur-md transition transform hover:-translate-y-0.5 flex items-center gap-2"><i class="fa-solid fa-cubes-stacked text-amber-300"></i> Cek Stok${canViewAllStock() ? ' All Gudang' : ''}</button>`;
+
+    let quickCards = [];
+    if (isMenuAllowed('pos')) quickCards.push(`<div onclick="navigasi('pos')" class="bg-gradient-to-br from-blue-600 to-indigo-700 text-white rounded-2xl p-4 flex flex-col items-center justify-center cursor-pointer hover:shadow-lg hover:-translate-y-0.5 transition shadow-md text-center"><i class="fa-solid fa-calculator text-2xl mb-2"></i><span class="text-xs font-extrabold">Buka Kasir</span></div>`);
+    if (isMenuAllowed('produk')) quickCards.push(`<div onclick="navigasi('produk')" class="bg-gradient-to-br from-amber-500 to-orange-600 text-white rounded-2xl p-4 flex flex-col items-center justify-center cursor-pointer hover:shadow-lg hover:-translate-y-0.5 transition shadow-md text-center"><i class="fa-solid fa-box-open text-2xl mb-2"></i><span class="text-xs font-extrabold">${adminLevel ? 'Master Produk' : 'Cek Produk & Harga'}</span></div>`);
+    if (isMenuAllowed('penjualan')) quickCards.push(`<div onclick="navigasi('penjualan')" class="bg-gradient-to-br from-emerald-500 to-teal-600 text-white rounded-2xl p-4 flex flex-col items-center justify-center cursor-pointer hover:shadow-lg hover:-translate-y-0.5 transition shadow-md text-center"><i class="fa-solid fa-receipt text-2xl mb-2"></i><span class="text-xs font-extrabold">Tracking Tipe</span></div>`);
+    if (isMenuAllowed('stok')) quickCards.push(`<div onclick="navigasi('stok', 'transfer')" class="bg-gradient-to-br from-slate-800 to-slate-900 text-white rounded-2xl p-4 flex flex-col items-center justify-center cursor-pointer hover:shadow-lg hover:-translate-y-0.5 transition shadow-md text-center"><i class="fa-solid fa-truck-fast text-2xl mb-2 text-amber-400"></i><span class="text-xs font-extrabold">Surat Jalan</span></div>`);
+    if (!isMenuAllowed('pos') && isMenuAllowed('stok')) quickCards.push(`<div onclick="navigasi('stok', 'lacak')" class="bg-gradient-to-br from-indigo-600 to-violet-700 text-white rounded-2xl p-4 flex flex-col items-center justify-center cursor-pointer hover:shadow-lg hover:-translate-y-0.5 transition shadow-md text-center"><i class="fa-solid fa-barcode text-2xl mb-2 text-sky-300"></i><span class="text-xs font-extrabold">Lacak IMEI</span></div>`);
 
     return `
     <!-- LUXURY EXECUTIVE HERO BANNER -->
@@ -837,16 +909,12 @@ function viewDashboard() {
                 <h3 class="text-2xl md:text-3xl font-extrabold tracking-tight">Halo, <span class="text-transparent bg-clip-text bg-gradient-to-r from-sky-300 via-white to-amber-300 uppercase">${escapeHtml(state.user)}</span></h3>
                 <p class="text-xs md:text-sm text-slate-300/85 mt-1 font-medium">Ringkasan performa penjualan, inventaris (${totalStokReady} unit aktif), dan kontrol cabang secara real-time.</p>
             </div>
-            <div class="flex flex-wrap gap-2.5 shrink-0">
-                <button onclick="navigasi('pos')" class="bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-600 hover:to-indigo-700 text-white font-extrabold text-xs px-5 py-3 rounded-2xl shadow-lg shadow-blue-600/30 transition transform hover:-translate-y-0.5 flex items-center gap-2"><i class="fa-solid fa-cash-register"></i> Buka POS Kasir</button>
-                <button onclick="navigasi('penjualan')" class="bg-white/10 hover:bg-white/20 text-white border border-white/15 font-extrabold text-xs px-5 py-3 rounded-2xl backdrop-blur-md transition transform hover:-translate-y-0.5 flex items-center gap-2"><i class="fa-solid fa-magnifying-glass-chart text-emerald-300"></i> Tracking Penjualan</button>
-                <button onclick="navigasi('stok')" class="bg-white/10 hover:bg-white/20 text-white border border-white/15 font-extrabold text-xs px-5 py-3 rounded-2xl backdrop-blur-md transition transform hover:-translate-y-0.5 flex items-center gap-2"><i class="fa-solid fa-cubes-stacked text-amber-300"></i> Cek Stok</button>
-            </div>
+            <div class="flex flex-wrap gap-2.5 shrink-0">${heroBtns}</div>
         </div>
     </div>
 
-    <!-- 4 KPI LUXURY BENTO CARDS -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+    <!-- KPI LUXURY BENTO CARDS -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 ${adminLevel ? 'lg:grid-cols-4' : 'lg:grid-cols-3'} gap-4 mb-6">
         <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-100 hover:-translate-y-1 hover:shadow-lg transition duration-200 flex items-center gap-4 relative overflow-hidden">
             <div class="absolute top-0 left-0 w-1 h-full bg-gradient-to-b from-blue-500 to-indigo-600"></div>
             <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white flex items-center justify-center text-xl shrink-0 shadow-lg shadow-blue-500/25"><i class="fa-solid fa-cart-shopping"></i></div>
@@ -857,6 +925,12 @@ function viewDashboard() {
             <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center text-xl shrink-0 shadow-lg shadow-emerald-500/25"><i class="fa-solid fa-box-open"></i></div>
             <div class="overflow-hidden"><p class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Barang Terjual</p><p class="font-extrabold text-lg md:text-xl text-slate-900 font-mono truncate mt-0.5">${itemTerjual} Unit</p></div>
         </div>
+        ${!adminLevel ? `
+        <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-100 hover:-translate-y-1 hover:shadow-lg transition duration-200 flex items-center gap-4 relative overflow-hidden">
+            <div class="absolute top-0 left-0 w-1 h-full bg-gradient-to-b from-amber-500 to-orange-600"></div>
+            <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 text-white flex items-center justify-center text-xl shrink-0 shadow-lg shadow-amber-500/25"><i class="fa-solid fa-cubes-stacked"></i></div>
+            <div class="overflow-hidden"><p class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">${canViewAllStock() ? 'Stok Ready All Gudang' : 'Stok Ready Cabang'}</p><p class="font-extrabold text-lg md:text-xl text-slate-900 font-mono truncate mt-0.5">${totalStokReady} Unit <span class="text-[11px] font-bold text-slate-400">(${totalTipeReady} item)</span></p></div>
+        </div>` : ''}
         <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-100 hover:-translate-y-1 hover:shadow-lg transition duration-200 flex items-center gap-4 relative overflow-hidden admin-only">
             <div class="absolute top-0 left-0 w-1 h-full bg-gradient-to-b from-cyan-500 to-sky-600"></div>
             <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-cyan-500 to-sky-600 text-white flex items-center justify-center text-xl shrink-0 shadow-lg shadow-cyan-500/25"><i class="fa-solid fa-users"></i></div>
@@ -869,8 +943,8 @@ function viewDashboard() {
         </div>
     </div>
 
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 admin-only">
-        <div class="lg:col-span-2 bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
+    <div class="grid grid-cols-1 ${adminLevel ? 'lg:grid-cols-3' : ''} gap-6">
+        <div class="lg:col-span-2 bg-white rounded-2xl p-6 shadow-sm border border-slate-100 admin-only">
             <div class="flex justify-between items-center mb-4">
                 <div>
                     <h3 class="font-extrabold text-slate-800 text-base">Grafik Tren Penjualan 7 Hari</h3>
@@ -881,21 +955,10 @@ function viewDashboard() {
             <div class="relative w-full h-64"><canvas id="dashChart"></canvas></div>
         </div>
         <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-100 flex flex-col">
-            <h3 class="font-extrabold text-slate-800 text-base mb-1">Akses Cepat Eksekutif</h3>
-            <p class="text-[11px] font-semibold text-slate-400 mb-4">Pintasan operasional harian</p>
-            <div class="grid grid-cols-2 gap-3 flex-1">
-                <div onclick="navigasi('pos')" class="bg-gradient-to-br from-blue-600 to-indigo-700 text-white rounded-2xl p-4 flex flex-col items-center justify-center cursor-pointer hover:shadow-lg hover:-translate-y-0.5 transition shadow-md text-center">
-                    <i class="fa-solid fa-calculator text-2xl mb-2"></i><span class="text-xs font-extrabold">Buka Kasir</span>
-                </div>
-                <div onclick="navigasi('produk')" class="bg-gradient-to-br from-amber-500 to-orange-600 text-white rounded-2xl p-4 flex flex-col items-center justify-center cursor-pointer hover:shadow-lg hover:-translate-y-0.5 transition shadow-md text-center">
-                    <i class="fa-solid fa-plus text-2xl mb-2"></i><span class="text-xs font-extrabold">Input Barang</span>
-                </div>
-                <div onclick="navigasi('penjualan')" class="bg-gradient-to-br from-emerald-500 to-teal-600 text-white rounded-2xl p-4 flex flex-col items-center justify-center cursor-pointer hover:shadow-lg hover:-translate-y-0.5 transition shadow-md text-center">
-                    <i class="fa-solid fa-receipt text-2xl mb-2"></i><span class="text-xs font-extrabold">Tracking Tipe</span>
-                </div>
-                <div onclick="navigasi('stok')" class="bg-gradient-to-br from-slate-800 to-slate-900 text-white rounded-2xl p-4 flex flex-col items-center justify-center cursor-pointer hover:shadow-lg hover:-translate-y-0.5 transition shadow-md text-center">
-                    <i class="fa-solid fa-truck-fast text-2xl mb-2 text-amber-400"></i><span class="text-xs font-extrabold">Surat Jalan</span>
-                </div>
+            <h3 class="font-extrabold text-slate-800 text-base mb-1">Akses Cepat Operasional</h3>
+            <p class="text-[11px] font-semibold text-slate-400 mb-4">Pintasan sesuai hak akses akun Anda</p>
+            <div class="grid grid-cols-2 ${!adminLevel ? 'md:grid-cols-4' : ''} gap-3 flex-1">
+                ${quickCards.join('')}
             </div>
         </div>
     </div>`; 
@@ -1618,13 +1681,13 @@ function viewPenjualan() {
     if(!savedCabang.includes("Pusat")) savedCabang.unshift("Pusat");
     
     let filterCabangHtml = '';
-    let roleNorm = String(state.role).toUpperCase().replace(/\s+/g, '');
-    if(roleNorm === 'SUPERADMIN') {
+    let allowAllCabPj = canViewAllStock();
+    if(allowAllCabPj) {
         filterCabangHtml = `<select id="pj-filter-cabang" onchange="filterRiwayat(); renderTabelSO();" class="border border-slate-200 p-2 rounded-lg text-xs font-bold outline-none focus:border-blue-500 bg-white shadow-sm"><option value="SEMUA">Semua Cabang</option>`;
-        savedCabang.forEach(c => { filterCabangHtml += `<option value="${c}">${c}</option>`; });
+        savedCabang.forEach(c => { filterCabangHtml += `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`; });
         filterCabangHtml += `</select>`;
     } else {
-        filterCabangHtml = `<input type="hidden" id="pj-filter-cabang" value="${state.cabang}">`;
+        filterCabangHtml = `<input type="hidden" id="pj-filter-cabang" value="${escapeHtml(state.cabang)}">`;
     }
 
     return ` 
@@ -1742,13 +1805,13 @@ function filterRiwayat() {
 
     let fCabEl = document.getElementById('pj-filter-cabang');
     let fCab = fCabEl ? fCabEl.value.toUpperCase().trim() : 'SEMUA';
-    let roleNorm = String(state.role).toUpperCase().replace(/\s+/g, '');
+    let allowAllCabPj = canViewAllStock();
     let myCab = String(state.cabang).toUpperCase().trim();
 
     let fData = (state.data.penjualan || []).filter(t => { 
         let pCabang = String(t.Cabang || 'Pusat').toUpperCase().trim();
-        if (roleNorm !== 'SUPERADMIN' && myCab !== 'SEMUA' && myCab !== 'ALL' && myCab !== 'ALL GUDANG' && pCabang !== myCab) return false;
-        if (roleNorm === 'SUPERADMIN' && fCab !== 'SEMUA' && pCabang !== fCab) return false;
+        if (!allowAllCabPj && pCabang !== myCab) return false;
+        if (allowAllCabPj && fCab !== 'SEMUA' && pCabang !== fCab) return false;
 
         if(searchVal) {
             // TRACKING LANGSUNG: Cocokkan Invoice, Pelanggan, Sales/Kasir, Tipe Produk, IMEI, Warna, Kategori
@@ -1830,9 +1893,9 @@ function renderRiwayatTabel(data) {
                 <td class="p-3.5"><span class="${color} px-2.5 py-1 rounded-lg text-[10px] font-extrabold uppercase inline-block">${escapeHtml(t.Status)}</span></td>
                 <td class="p-3.5 pr-5 text-center whitespace-nowrap">
                     <div class="inline-flex items-center gap-1.5">
-                        <button onclick="lihatDetailInvoice('${escapeJsStr(t.ID_Invoice)}')" class="w-8 h-8 rounded-lg bg-blue-50 hover:bg-blue-600 text-blue-600 hover:text-white border border-blue-100 transition inline-flex items-center justify-center" title="Detail & Ubah Modal"><i class="fa-solid fa-eye text-xs"></i></button>
+                        <button onclick="lihatDetailInvoice('${escapeJsStr(t.ID_Invoice)}')" class="w-8 h-8 rounded-lg bg-blue-50 hover:bg-blue-600 text-blue-600 hover:text-white border border-blue-100 transition inline-flex items-center justify-center" title="Lihat Detail Invoice"><i class="fa-solid fa-eye text-xs"></i></button>
                         <button onclick="cetakInvoiceRiwayat('${escapeJsStr(t.ID_Invoice)}')" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-800 text-slate-600 hover:text-white border border-slate-200 transition inline-flex items-center justify-center" title="Cetak Struk"><i class="fa-solid fa-print text-xs"></i></button>
-                        <button onclick="tanyaRetur('${escapeJsStr(t.ID_Invoice)}')" class="w-8 h-8 rounded-lg bg-orange-50 hover:bg-orange-500 text-orange-500 hover:text-white border border-orange-100 transition inline-flex items-center justify-center" title="Retur"><i class="fa-solid fa-rotate-left text-xs"></i></button>
+                        ${isAdminOrAbove() ? `<button onclick="tanyaRetur('${escapeJsStr(t.ID_Invoice)}')" class="w-8 h-8 rounded-lg bg-orange-50 hover:bg-orange-500 text-orange-500 hover:text-white border border-orange-100 transition inline-flex items-center justify-center" title="Retur"><i class="fa-solid fa-rotate-left text-xs"></i></button>` : ''}
                     </div>
                 </td>
             </tr>`; 
@@ -1847,8 +1910,7 @@ function renderRiwayatTabel(data) {
 function lihatDetailInvoice(inv) { 
     let trx = state.data.penjualan.find(t => t.ID_Invoice === inv);
     let det = state.data.penjualan_detail ? state.data.penjualan_detail.filter(d => d.ID_Invoice === inv) : []; 
-    let roleNorm = String(state.role).toUpperCase().replace(/\s+/g, '');
-    let isAdmin = (roleNorm !== 'KASIR');
+    let isAdmin = isAdminOrAbove();
     
     let html = `<div class="mb-4 text-xs flex justify-between bg-slate-50 p-3 rounded-lg border border-slate-200">
         <div><p class="text-slate-500 font-bold">Pelanggan:</p><p class="font-black text-blue-600">${trx ? escapeHtml(getNamaPelanggan(trx.ID_Pelanggan)) : '-'}</p></div>
@@ -2100,14 +2162,14 @@ function renderTabelSO() {
     
     let fCabEl = document.getElementById('pj-filter-cabang');
     let fCab = fCabEl ? fCabEl.value.toUpperCase().trim() : 'SEMUA';
-    let roleNorm = String(state.role).toUpperCase().replace(/\s+/g, '');
+    let allowAllCabPj = canViewAllStock();
     let myCab = String(state.cabang).toUpperCase().trim();
 
     let soData = state.data.penjualan ? state.data.penjualan.filter(t => {
         if (t.Status !== 'SO/PESANAN' && t.Status !== 'PESANAN') return false;
         let pCabang = String(t.Cabang || 'Pusat').toUpperCase().trim();
-        if (roleNorm !== 'SUPERADMIN' && pCabang !== myCab) return false;
-        if (roleNorm === 'SUPERADMIN' && fCab !== 'SEMUA' && pCabang !== fCab) return false;
+        if (!allowAllCabPj && pCabang !== myCab) return false;
+        if (allowAllCabPj && fCab !== 'SEMUA' && pCabang !== fCab) return false;
         return true;
     }) : []; 
     
@@ -2275,7 +2337,7 @@ function viewProduk() {
                       <th class="p-4 pl-4 w-10 text-center admin-only"><input type="checkbox" id="cb-check-all-prd" onchange="toggleCheckAllPrd(this.checked)" class="w-4 h-4 cursor-pointer"></th>
                       <th class="p-4">ID & Barcode</th>
                       <th class="p-4">Nama, Kategori & Lokasi</th>
-                      <th class="p-4 admin-only">Modal / Jual</th>
+                      <th class="p-4">${isAdminOrAbove() ? 'Modal / Jual' : 'Harga Jual'}</th>
                       <th class="p-4">Stok & Min</th>
                       <th class="p-4 pr-6 text-center admin-only">Aksi</th>
                   </tr>
@@ -2342,7 +2404,7 @@ function filterProdukUI() {
                     <td class="p-4 pl-4 text-center admin-only"><input type="checkbox" class="cb-prd-item w-4 h-4 cursor-pointer" value="${escapeHtml(p.ID_Produk)}" onchange="checkPrdItem()"></td>
                     <td class="p-4"><p class="text-xs font-bold text-blue-600 font-mono">${escapeHtml(p.ID_Produk)}</p><p class="text-[10px] font-mono text-slate-400">${escapeHtml(p.Barcode||'-')}</p></td>
                     <td class="p-4"><p class="font-bold text-slate-800">${escapeHtml(p.Nama_Produk)}</p><div class="mt-1 flex flex-wrap gap-1"><span class="text-[10px] bg-slate-100 px-2 py-0.5 rounded text-slate-600 border border-slate-200"><i class="fa-solid fa-tag mr-1 text-slate-400"></i>${escapeHtml(p.Kategori)}</span> ${warnaHtml} ${supHtml} <span class="text-[10px] bg-blue-50 text-blue-600 px-2 py-0.5 rounded font-bold border border-blue-100 uppercase"><i class="fa-solid fa-location-dot mr-1"></i>${escapeHtml(rawCabang)}</span></div></td>
-                    <td class="p-4 admin-only"><p class="text-xs text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200 inline-block font-bold font-mono">Modal: ${formatRp(p.Harga_Beli)}</p><p class="text-sm text-slate-800 font-black font-mono mt-1">Jual: ${formatRp(p.Harga_Jual)}</p></td>
+                    <td class="p-4"><p class="text-xs text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200 inline-block font-bold font-mono admin-only mb-1">Modal: ${formatRp(p.Harga_Beli)}</p><p class="text-sm text-slate-800 font-black font-mono">Jual: ${formatRp(p.Harga_Jual)}</p></td>
                     <td class="p-4"><span class="${stClass} text-xs font-black">${labelStok}</span><p class="text-[10px] text-slate-400 mt-1 font-bold">Min Stok: ${p.Stok_Minimum || 0}</p></td>
                     <td class="p-4 pr-6 flex gap-2 justify-center items-center h-full admin-only mt-2">
                         <button onclick="bukaFormProduk(true, '${escapeJsStr(p.ID_Produk)}')" class="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white transition shadow-sm border border-blue-100" title="Edit Modal / Produk"><i class="fa-solid fa-pen text-[10px]"></i></button>
@@ -2355,7 +2417,7 @@ function filterProdukUI() {
     let el = document.getElementById('tabel-produk-ui'); 
     if(el) { 
         el.innerHTML = html; 
-        document.querySelectorAll('.admin-only').forEach(e => { e.style.display = (String(state.role).toUpperCase().replace(/\s+/g, '') === 'KASIR') ? 'none' : ''; }); 
+        applyRoleVisibility();
     }
     
     let cbAll = document.getElementById('cb-check-all-prd');
@@ -5561,35 +5623,37 @@ function viewDataMaster() {
 // ====================================================================
 // VIEW & FUNGSI: PROFIL AKUN & MANAJEMEN KARYAWAN
 // ====================================================================
+const AKUN_MENU_OPTIONS = [
+    {id: 'dashboard', label: 'Dashboard'}, {id: 'pos', label: 'POS Kasir'},
+    {id: 'penjualan', label: 'Penjualan / SO'}, {id: 'produk', label: 'Produk Master'},
+    {id: 'stok', label: 'Kelola Stok'}, {id: 'all_gudang', label: 'Cek Stok All Gudang'},
+    {id: 'pelanggan', label: 'Pelanggan'}, {id: 'supplier', label: 'Supplier'},
+    {id: 'pembelian', label: 'Pembelian (PO)'}, {id: 'laporan', label: 'Laporan Bisnis'},
+    {id: 'keuangan', label: 'Keuangan'}, {id: 'datamaster', label: 'Data Master'},
+    {id: 'pengaturan', label: 'Pengaturan'}, {id: 'akun', label: 'Profil Akun'}
+];
+
 function viewAkun() { 
   let savedCabang = JSON.parse(localStorage.getItem('sanstech_list-gudang') || '["Pusat"]'); 
   if(!savedCabang.includes("Pusat")) savedCabang.unshift("Pusat");
   let opsiCabang = `<option value="SEMUA">SEMUA (Cek Stok All Gudang)</option>`;
   savedCabang.forEach(cab => opsiCabang += `<option value="${escapeHtml(cab)}">${escapeHtml(cab)}</option>`); 
   
-  // PERBAIKAN: Ambil daftar Role / Jabatan dinamis dari Data Master
-  let savedRole = JSON.parse(localStorage.getItem('sanstech_list-role') || '["KASIR", "ADMIN"]');
-  if(!savedRole.includes("KASIR")) savedRole.unshift("KASIR");
-  if(!savedRole.map(r => r.toUpperCase()).includes("ADMIN")) savedRole.push("ADMIN");
+  let savedRole = JSON.parse(localStorage.getItem('sanstech_list-role') || '["STAFF", "KASIR", "ADMIN"]');
+  ['STAFF', 'KASIR', 'ADMIN'].forEach(reqR => {
+      if (!savedRole.map(r => r.toUpperCase()).includes(reqR)) savedRole.push(reqR);
+  });
   let opsiRole = ""; savedRole.forEach(r => opsiRole += `<option value="${escapeHtml(r.toUpperCase())}">${escapeHtml(r)}</option>`);
 
-  let roleNorm = String(state.role).toUpperCase().replace(/\s+/g, '');
-  let badgeMyRole = roleNorm === 'SUPERADMIN' ? 'bg-gradient-to-r from-purple-600 to-indigo-600' : (canViewAllStock() ? 'bg-gradient-to-r from-emerald-600 to-teal-600' : 'bg-blue-600');
-  let menuOptions = [
-      {id: 'dashboard', label: 'Dashboard'}, {id: 'pos', label: 'POS Kasir'},
-      {id: 'penjualan', label: 'Penjualan / SO'}, {id: 'produk', label: 'Produk Master'},
-      {id: 'stok', label: 'Kelola Stok'}, {id: 'all_gudang', label: 'Cek Stok All Gudang'},
-      {id: 'pelanggan', label: 'Pelanggan'}, {id: 'supplier', label: 'Supplier'},
-      {id: 'pembelian', label: 'Pembelian (PO)'}, {id: 'laporan', label: 'Laporan Bisnis'},
-      {id: 'keuangan', label: 'Keuangan'}, {id: 'datamaster', label: 'Data Master'},
-      {id: 'pengaturan', label: 'Pengaturan'}, {id: 'akun', label: 'Profil Akun'}
-  ];
-  let cbHtml = menuOptions.map(m => `<label class="flex items-center gap-1.5 cursor-pointer p-1"><input type="checkbox" class="cb-akses w-3.5 h-3.5 text-emerald-600" value="${m.id}" ${m.id === 'all_gudang' ? '' : 'checked'}> <span class="text-[10px] ${m.id === 'all_gudang' ? 'text-indigo-700 font-black' : 'text-slate-700 font-bold'}">${m.label}</span></label>`).join('');
+  let superAdmin = isSuperAdmin();
+  let roleNorm = getRoleNorm();
+  let badgeMyRole = superAdmin ? 'bg-gradient-to-r from-purple-600 to-indigo-600' : (canViewAllStock() ? 'bg-gradient-to-r from-emerald-600 to-teal-600' : 'bg-blue-600');
+  let cbHtml = AKUN_MENU_OPTIONS.map(m => `<label class="flex items-center gap-1.5 cursor-pointer p-1"><input type="checkbox" class="cb-akses w-3.5 h-3.5 text-emerald-600" value="${m.id}" ${m.id === 'all_gudang' ? '' : 'checked'}> <span class="text-[10px] ${m.id === 'all_gudang' ? 'text-indigo-700 font-black' : 'text-slate-700 font-bold'}">${m.label}</span></label>`).join('');
 
   let akunList = state.data.akun || [];
   let hasRizky = akunList.some(a => String(a.Username || '').trim().toLowerCase() === 'rizky');
   let hasAndy = akunList.some(a => String(a.Username || '').trim().toLowerCase() === 'andy');
-  let quickProvisionHtml = (roleNorm !== 'KASIR' && (!hasRizky || !hasAndy)) ? `
+  let quickProvisionHtml = (superAdmin && (!hasRizky || !hasAndy)) ? `
       <div class="bg-gradient-to-r from-indigo-50 via-blue-50 to-emerald-50 p-4 rounded-2xl border border-indigo-200 mb-6 shadow-sm flex flex-col md:flex-row justify-between md:items-center gap-3">
           <div>
               <p class="text-xs font-extrabold text-indigo-900 flex items-center gap-1.5"><i class="fa-solid fa-bolt text-amber-500"></i> Aktivasi Cepat 2 ID Khusus (Cek Stok All Gudang)</p>
@@ -5598,7 +5662,7 @@ function viewAkun() {
                   <span class="${hasRizky ? 'text-emerald-600' : 'text-rose-600'} font-black">rizky (${hasRizky ? 'Aktif' : 'Belum Dibuat'})</span> •
                   <span class="${hasAndy ? 'text-emerald-600' : 'text-rose-600'} font-black">andy (${hasAndy ? 'Aktif' : 'Belum Dibuat'})</span>
               </p>
-              <p class="text-[10px] text-slate-500 mt-0.5">Password default: <b class="font-mono text-indigo-700">rizky123</b> & <b class="font-mono text-indigo-700">andy123</b> (Akses: Dashboard, Stok All Gudang, Produk, Tracking Penjualan, Profil Akun)</p>
+              <p class="text-[10px] text-slate-500 mt-0.5">Role: <b class="text-emerald-700">STAFF (Non-Admin)</b> • Password: <b class="font-mono text-indigo-700">rizky123</b> & <b class="font-mono text-indigo-700">andy123</b> (Bisa Cek Stok All Gudang & Tracking Tipe, TANPA akses Harga Modal, Laba, Keuangan, Laporan, & Kelola Karyawan)</p>
           </div>
           <button onclick="buatAkunCepatRizkyAndy()" id="btn-quick-rzk-andy" class="bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white font-extrabold px-4 py-2.5 rounded-xl text-xs shadow-md transition shrink-0 flex items-center justify-center gap-2"><i class="fa-solid fa-user-plus"></i> 1-Klik Buat ID Rizky & Andy</button>
       </div>
@@ -5626,11 +5690,15 @@ function viewAkun() {
           </div>
           <button onclick="bukaModalConfirm('Logout', 'Yakin ingin keluar?', 'logout', prosesLogout)" class="w-full bg-red-50 text-red-600 font-black py-4 rounded-2xl shadow-sm hover:bg-red-600 hover:text-white transition border border-red-200"><i class="fa-solid fa-power-off mr-2 text-lg"></i> KELUAR APLIKASI</button>
       </div>
-      ${roleNorm !== 'KASIR' ? `
+      ${superAdmin ? `
       <div class="w-full lg:w-2/3 flex flex-col gap-6">
           <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 flex-1">
-              <div class="flex justify-between items-center mb-5 border-b border-slate-100 pb-4">
-                  <h3 class="font-black text-lg text-slate-800"><i class="fa-solid fa-users-gear text-emerald-500 mr-2"></i> Kelola Karyawan & Hak Akses</h3>
+              <div class="flex flex-wrap justify-between items-center gap-2 mb-5 border-b border-slate-100 pb-4">
+                  <div>
+                      <h3 class="font-black text-lg text-slate-800"><i class="fa-solid fa-users-gear text-emerald-500 mr-2"></i> Kelola Karyawan & Hak Akses</h3>
+                      <p class="text-[11px] font-semibold text-slate-400">Khusus Superadmin: Tambah, Edit Role/Menu, Reset Password, Nonaktifkan, atau Hapus akun.</p>
+                  </div>
+                  <span class="text-[10px] font-extrabold bg-purple-50 text-purple-700 border border-purple-200 px-3 py-1 rounded-full uppercase"><i class="fa-solid fa-crown mr-1"></i>Kontrol Superadmin</span>
               </div>
               ${quickProvisionHtml}
               <div class="bg-slate-50 p-5 rounded-2xl border border-slate-200 mb-6 shadow-sm">
@@ -5640,10 +5708,7 @@ function viewAkun() {
                       <div class="lg:col-span-1"><label class="text-[10px] font-bold text-slate-500 uppercase">ID Karyawan</label><input type="text" id="ak-id" placeholder="Cth: ID-01" class="w-full border border-slate-300 p-2.5 rounded-lg mt-1 text-sm font-bold bg-white focus:border-emerald-500 outline-none"></div>
                       <div class="lg:col-span-1"><label class="text-[10px] font-bold text-slate-500 uppercase">Username</label><input type="text" id="ak-user" class="w-full border border-slate-300 p-2.5 rounded-lg mt-1 text-sm font-bold bg-white focus:border-emerald-500 outline-none"></div>
                       <div class="lg:col-span-1"><label class="text-[10px] font-bold text-slate-500 uppercase">Password</label><input type="password" id="ak-pass" class="w-full border border-slate-300 p-2.5 rounded-lg mt-1 text-sm font-bold bg-white focus:border-emerald-500 outline-none"></div>
-                      
-                      <!-- DROPDOWN ROLE BERUBAH JADI DINAMIS -->
                       <div class="lg:col-span-1"><label class="text-[10px] font-bold text-slate-500 uppercase">Role / Jabatan</label><select id="ak-role" class="w-full border border-slate-300 p-2.5 rounded-lg mt-1 text-sm font-bold bg-white focus:border-emerald-500 outline-none">${opsiRole}</select></div>
-                      
                       <div class="lg:col-span-1"><label class="text-[10px] font-bold text-slate-500 uppercase">Akses Cabang</label><select id="ak-cabang" class="w-full border border-slate-300 p-2.5 rounded-lg mt-1 text-sm font-bold bg-white focus:border-emerald-500 outline-none">${opsiCabang}</select></div>
                       <div class="lg:col-span-5 mt-2 bg-white p-3 rounded-lg border border-slate-200">
                           <label class="text-[10px] font-black text-emerald-600 uppercase mb-2 block border-b pb-1">Buka Akses Menu (Centang yang diizinkan)</label>
@@ -5653,36 +5718,277 @@ function viewAkun() {
                   <button onclick="simpanKaryawanBaru()" id="btn-submit-akun" class="bg-emerald-600 text-white font-bold px-6 py-2.5 rounded-xl text-sm shadow-md hover:bg-emerald-700 transition flex items-center mt-2"><i class="fa-solid fa-user-plus mr-2"></i> Tambah Akun</button>
               </div>
               <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-                  <table class="w-full text-left min-w-[600px]">
+                  <table class="w-full text-left min-w-[720px]">
                       <thead class="bg-slate-100 text-[10px] text-slate-500 font-black uppercase tracking-wider">
-                          <tr><th class="p-4 pl-6">ID Karyawan</th><th class="p-4">Username</th><th class="p-4">Role</th><th class="p-4">Cabang / Akses</th><th class="p-4 pr-6 text-center">Status</th></tr>
+                          <tr><th class="p-4 pl-5">ID Karyawan</th><th class="p-4">Username</th><th class="p-4">Role</th><th class="p-4">Cabang / Akses</th><th class="p-4 text-center">Status</th><th class="p-4 pr-5 text-center">Aksi</th></tr>
                       </thead>
                       <tbody class="text-sm font-bold text-slate-700 divide-y divide-slate-100">
                           ${akunList.length > 0 ? akunList.map(a => {
-                              let rC = String(a.Role).toUpperCase().replace(/\s+/g, '');
+                              let rC = getRoleNorm(a.Role);
                               let badgeRole = rC === 'SUPERADMIN' ? 'bg-purple-100 text-purple-700 border-purple-200' : (rC === 'ADMIN' ? 'bg-blue-100 text-blue-700 border-blue-200' : 'bg-slate-100 text-slate-600 border-slate-200');
-                              let statusColor = a.Status_Aktif === 'Aktif' ? 'text-emerald-500' : 'text-red-500';
+                              let isAktif = String(a.Status_Aktif || 'Aktif').trim().toLowerCase() === 'aktif';
+                              let statusColor = isAktif ? 'text-emerald-600 bg-emerald-50 border-emerald-200' : 'text-rose-600 bg-rose-50 border-rose-200';
                               let hasAll = String(a.Cabang || '').toUpperCase().trim() === 'SEMUA' || String(a.Akses_Menu || '').toLowerCase().includes('all_gudang') || ['RIZKY', 'ANDY'].includes(String(a.Username || '').trim().toUpperCase());
-                              let badgeAll = hasAll ? `<span class="text-[9px] bg-emerald-50 text-emerald-700 border border-emerald-200 px-1.5 py-0.5 rounded ml-1 font-extrabold">ALL GUDANG</span>` : '';
+                              let badgeAll = hasAll && rC !== 'SUPERADMIN' ? `<span class="text-[9px] bg-emerald-50 text-emerald-700 border border-emerald-200 px-1.5 py-0.5 rounded ml-1 font-extrabold">ALL GUDANG</span>` : '';
+                              let isSelf = String(a.Username || '').trim().toLowerCase() === String(state.user || '').trim().toLowerCase();
+                              let safeU = escapeJsStr(a.Username);
+                              let aksesPreview = a.Akses_Menu ? `<p class="text-[9px] text-slate-400 font-semibold mt-0.5 max-w-[200px] truncate" title="${escapeHtml(a.Akses_Menu)}">${escapeHtml(a.Akses_Menu)}</p>` : '';
                               return `<tr class="hover:bg-slate-50 transition">
-                                  <td class="p-4 pl-6 text-slate-500 font-mono text-xs">${escapeHtml(a.ID_Karyawan || '-')}</td>
-                                  <td class="p-4 text-slate-800">${escapeHtml(a.Username)}</td>
-                                  <td class="p-4"><span class="px-2 py-1 rounded text-[10px] border ${badgeRole} font-black uppercase">${escapeHtml(a.Role)}</span></td>
-                                  <td class="p-4 text-xs text-blue-600">${escapeHtml(a.Cabang || 'Pusat')} ${badgeAll}</td>
-                                  <td class="p-4 pr-6 text-center font-black ${statusColor}"><i class="fa-solid fa-circle text-[8px] mr-1"></i>${escapeHtml(a.Status_Aktif || 'Aktif')}</td>
+                                  <td class="p-3.5 pl-5 text-slate-500 font-mono text-xs">${escapeHtml(a.ID_Karyawan || '-')}</td>
+                                  <td class="p-3.5 text-slate-800">${escapeHtml(a.Username)} ${isSelf ? '<span class="text-[9px] bg-blue-50 text-blue-600 border border-blue-200 px-1.5 py-0.5 rounded ml-1">Anda</span>' : ''}</td>
+                                  <td class="p-3.5"><span class="px-2 py-1 rounded text-[10px] border ${badgeRole} font-black uppercase">${escapeHtml(a.Role)}</span></td>
+                                  <td class="p-3.5 text-xs text-blue-600"><div>${escapeHtml(a.Cabang || 'Pusat')} ${badgeAll}</div>${aksesPreview}</td>
+                                  <td class="p-3.5 text-center"><span class="px-2.5 py-1 rounded-full text-[10px] font-black border ${statusColor} inline-flex items-center gap-1"><i class="fa-solid fa-circle text-[6px]"></i>${isAktif ? 'Aktif' : 'Nonaktif'}</span></td>
+                                  <td class="p-3.5 pr-5 text-center whitespace-nowrap">
+                                      <div class="inline-flex items-center gap-1.5">
+                                          <button onclick="bukaModalEditAkun('${safeU}')" class="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white border border-blue-100 transition inline-flex items-center justify-center" title="Edit Akun & Hak Akses"><i class="fa-solid fa-pen text-[11px]"></i></button>
+                                          ${!isSelf ? `
+                                          <button onclick="toggleStatusAkun('${safeU}')" class="w-8 h-8 rounded-lg ${isAktif ? 'bg-amber-50 text-amber-600 hover:bg-amber-500 border-amber-200' : 'bg-emerald-50 text-emerald-600 hover:bg-emerald-600 border-emerald-200'} hover:text-white border transition inline-flex items-center justify-center" title="${isAktif ? 'Nonaktifkan Akun' : 'Aktifkan Akun'}"><i class="fa-solid ${isAktif ? 'fa-user-slash' : 'fa-user-check'} text-[11px]"></i></button>
+                                          <button onclick="konfirmasiHapusAkun('${safeU}')" class="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-600 hover:text-white border border-rose-200 transition inline-flex items-center justify-center" title="Hapus Akun Permanen"><i class="fa-solid fa-trash text-[11px]"></i></button>
+                                          ` : `<span class="text-[10px] text-slate-400 font-semibold px-1.5">Aktif</span>`}
+                                      </div>
+                                  </td>
                               </tr>`;
-                          }).join('') : `<tr><td colspan="5" class="p-8 text-center text-slate-400 font-bold">Belum ada data Karyawan</td></tr>`}
+                          }).join('') : `<tr><td colspan="6" class="p-8 text-center text-slate-400 font-bold">Belum ada data Karyawan</td></tr>`}
                       </tbody>
                   </table>
               </div>
           </div>
       </div>
-      ` : ''}
+      ` : `
+      <div class="w-full lg:w-2/3 flex flex-col gap-6">
+          <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+              <div class="flex items-center gap-3 mb-4 border-b border-slate-100 pb-4">
+                  <div class="w-11 h-11 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-xl"><i class="fa-solid fa-shield-halved"></i></div>
+                  <div>
+                      <h3 class="font-extrabold text-base text-slate-900">Ringkasan Hak Akses Akun Anda</h3>
+                      <p class="text-xs text-slate-500">Pengelolaan akun karyawan hanya dapat dilakukan oleh <b>SUPERADMIN</b>.</p>
+                  </div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+                      <p class="text-[10px] font-extrabold text-slate-400 uppercase">Cakupan Stok Gudang</p>
+                      <p class="font-extrabold text-slate-800 mt-1">${canViewAllStock() ? 'Semua Cabang (All Gudang)' : escapeHtml(state.cabang || 'Pusat')}</p>
+                  </div>
+                  <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+                      <p class="text-[10px] font-extrabold text-slate-400 uppercase">Level Jabatan</p>
+                      <p class="font-extrabold text-slate-800 mt-1">${escapeHtml(state.role)}</p>
+                  </div>
+              </div>
+          </div>
+      </div>
+      `}
   </div>
   `; 
 }
 
+function bukaModalEditAkun(username) {
+    if (!isSuperAdmin()) return showInlineNotif('error', 'Hanya SUPERADMIN yang dapat mengedit akun karyawan!');
+    let akun = (state.data.akun || []).find(a => String(a.Username || '').trim().toLowerCase() === String(username || '').trim().toLowerCase());
+    if (!akun) return showInlineNotif('error', 'Data akun tidak ditemukan!');
+
+    let savedCabang = JSON.parse(localStorage.getItem('sanstech_list-gudang') || '["Pusat"]');
+    if (!savedCabang.includes('Pusat')) savedCabang.unshift('Pusat');
+    let cabSel = document.getElementById('edit-ak-cabang');
+    let cabOpts = `<option value="SEMUA">SEMUA (Cek Stok All Gudang)</option>`;
+    savedCabang.forEach(c => { cabOpts += `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`; });
+    if (akun.Cabang && akun.Cabang !== 'SEMUA' && !savedCabang.includes(akun.Cabang)) {
+        cabOpts += `<option value="${escapeHtml(akun.Cabang)}">${escapeHtml(akun.Cabang)}</option>`;
+    }
+    cabSel.innerHTML = cabOpts;
+
+    let savedRole = JSON.parse(localStorage.getItem('sanstech_list-role') || '["STAFF", "KASIR", "ADMIN"]');
+    ['STAFF', 'KASIR', 'ADMIN', 'SUPERADMIN'].forEach(reqR => {
+        if (!savedRole.map(r => r.toUpperCase()).includes(reqR)) savedRole.push(reqR);
+    });
+    let roleSel = document.getElementById('edit-ak-role');
+    roleSel.innerHTML = savedRole.map(r => `<option value="${escapeHtml(r.toUpperCase())}">${escapeHtml(r.toUpperCase())}</option>`).join('');
+
+    document.getElementById('edit-ak-old-user').value = akun.Username;
+    document.getElementById('edit-ak-user').value = akun.Username;
+    document.getElementById('edit-ak-id').value = akun.ID_Karyawan || '';
+    roleSel.value = getRoleNorm(akun.Role) === 'SUPERADMIN' ? 'SUPERADMIN' : String(akun.Role || 'STAFF').toUpperCase().trim();
+    cabSel.value = akun.Cabang || 'Pusat';
+    document.getElementById('edit-ak-status').value = String(akun.Status_Aktif || 'Aktif').trim().toLowerCase() === 'aktif' ? 'Aktif' : 'Nonaktif';
+    document.getElementById('edit-ak-pass').value = '';
+
+    let existingAkses = akun.Akses_Menu ? String(akun.Akses_Menu).split(',').map(s => s.trim().toLowerCase()).filter(Boolean) : [];
+    let isAllCheckedDefault = existingAkses.length === 0 && getRoleNorm(akun.Role) === 'SUPERADMIN';
+    let wrap = document.getElementById('edit-ak-akses-wrap');
+    wrap.innerHTML = AKUN_MENU_OPTIONS.map(m => {
+        let checked = isAllCheckedDefault || existingAkses.includes(m.id.toLowerCase()) || (m.id === 'akun');
+        return `<label class="flex items-center gap-1.5 cursor-pointer p-1.5 rounded-lg hover:bg-white transition"><input type="checkbox" class="cb-edit-akses w-3.5 h-3.5 text-blue-600" value="${m.id}" ${checked ? 'checked' : ''}> <span class="text-[11px] ${m.id === 'all_gudang' ? 'text-indigo-700 font-black' : 'text-slate-700 font-bold'}">${m.label}</span></label>`;
+    }).join('');
+
+    let notif = document.getElementById('edit-akun-notif');
+    if (notif) notif.classList.add('hidden');
+    let mod = document.getElementById('modal-edit-akun');
+    if (mod) mod.classList.replace('hidden', 'flex');
+}
+
+function tutupModalEditAkun() {
+    let mod = document.getElementById('modal-edit-akun');
+    if (mod) mod.classList.replace('flex', 'hidden');
+}
+
+function pilihPresetAksesEdit(mode) {
+    let cbs = document.querySelectorAll('.cb-edit-akses');
+    const stokPreset = ['dashboard', 'stok', 'produk', 'penjualan', 'akun', 'all_gudang'];
+    cbs.forEach(cb => {
+        if (mode === 'all') cb.checked = true;
+        else if (mode === 'all_stok') cb.checked = stokPreset.includes(cb.value);
+    });
+    if (mode === 'all_stok') {
+        let roleSel = document.getElementById('edit-ak-role');
+        let cabSel = document.getElementById('edit-ak-cabang');
+        if (roleSel) roleSel.value = 'STAFF';
+        if (cabSel) cabSel.value = 'SEMUA';
+    }
+}
+
+async function simpanEditAkun() {
+    if (!isSuperAdmin()) return showInlineNotif('error', 'Akses ditolak! Khusus SUPERADMIN.');
+    let username = document.getElementById('edit-ak-old-user').value.trim();
+    let existing = (state.data.akun || []).find(a => String(a.Username || '').trim().toLowerCase() === username.toLowerCase());
+    if (!existing) return showInlineNotif('error', 'Akun tidak ditemukan!');
+
+    let idK = document.getElementById('edit-ak-id').value.trim();
+    let role = document.getElementById('edit-ak-role').value;
+    let cabang = document.getElementById('edit-ak-cabang').value;
+    let status = document.getElementById('edit-ak-status').value;
+    let passBaru = document.getElementById('edit-ak-pass').value;
+    let aksesArr = [];
+    document.querySelectorAll('.cb-edit-akses:checked').forEach(cb => aksesArr.push(cb.value));
+    if (!aksesArr.includes('akun')) aksesArr.push('akun');
+
+    let isSelf = username.toLowerCase() === String(state.user || '').trim().toLowerCase();
+    if (isSelf && status !== 'Aktif') {
+        return showInlineNotif('error', 'Anda tidak dapat menonaktifkan akun Anda sendiri yang sedang login!');
+    }
+    if (isSelf && getRoleNorm(role) !== 'SUPERADMIN') {
+        return showInlineNotif('error', 'Anda tidak dapat menurunkan role SUPERADMIN milik Anda sendiri!');
+    }
+
+    let btn = document.getElementById('btn-simpan-edit-akun');
+    let notif = document.getElementById('edit-akun-notif');
+    if (btn) { btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Menyimpan...'; btn.disabled = true; }
+
+    let obj = {
+        ID_Karyawan: idK,
+        Username: existing.Username,
+        Role: role,
+        Status_Aktif: status,
+        Cabang: cabang,
+        Akses_Menu: aksesArr.join(',')
+    };
+    if (passBaru && passBaru.trim() !== '') {
+        obj.Password = await sha256Hex(passBaru);
+    } else if (existing.Password) {
+        obj.Password = existing.Password;
+    }
+
+    let res = await requestAPIWithAuth('crudDataMaster', {
+        modul: 'Akun',
+        action: 'UPDATE',
+        key: 'Username',
+        id: existing.Username,
+        obj: obj
+    });
+
+    if (res && res.status) {
+        tutupModalEditAkun();
+        showInlineNotif('success', `Akun '${existing.Username}' berhasil diperbarui!`);
+        syncDataLiveBackground();
+    } else {
+        let msg = (res && res.msg) ? res.msg : 'Gagal memperbarui akun di server.';
+        if (notif) {
+            notif.innerText = msg;
+            notif.className = 'text-xs font-bold p-3 rounded-xl border bg-rose-50 text-rose-600 border-rose-200 block';
+        }
+        showInlineNotif('error', msg);
+    }
+    if (btn) { btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Simpan Perubahan Akun'; btn.disabled = false; }
+}
+
+async function toggleStatusAkun(username) {
+    if (!isSuperAdmin()) return showInlineNotif('error', 'Khusus SUPERADMIN!');
+    let existing = (state.data.akun || []).find(a => String(a.Username || '').trim().toLowerCase() === String(username || '').trim().toLowerCase());
+    if (!existing) return;
+    if (existing.Username.toLowerCase() === String(state.user || '').trim().toLowerCase()) {
+        return showInlineNotif('error', 'Tidak dapat menonaktifkan akun yang sedang login!');
+    }
+    let isAktif = String(existing.Status_Aktif || 'Aktif').trim().toLowerCase() === 'aktif';
+    let nextStatus = isAktif ? 'Nonaktif' : 'Aktif';
+    bukaModalConfirm(
+        `${isAktif ? 'Nonaktifkan' : 'Aktifkan'} Akun`,
+        `Yakin ingin mengubah status akun <b>${escapeHtml(existing.Username)}</b> menjadi <b>${nextStatus}</b>?`,
+        'warning',
+        async function() {
+            showInlineNotif('info', `Mengubah status akun ${existing.Username}...`);
+            let obj = {
+                ID_Karyawan: existing.ID_Karyawan || '',
+                Username: existing.Username,
+                Role: existing.Role || 'STAFF',
+                Status_Aktif: nextStatus,
+                Cabang: existing.Cabang || 'Pusat',
+                Akses_Menu: existing.Akses_Menu || ''
+            };
+            if (existing.Password) obj.Password = existing.Password;
+            let res = await requestAPIWithAuth('crudDataMaster', {
+                modul: 'Akun',
+                action: 'UPDATE',
+                key: 'Username',
+                id: existing.Username,
+                obj: obj
+            });
+            if (res && res.status) {
+                showInlineNotif('success', `Status akun '${existing.Username}' diubah menjadi ${nextStatus}.`);
+                syncDataLiveBackground();
+            } else {
+                showInlineNotif('error', (res && res.msg) ? res.msg : 'Gagal mengubah status akun!');
+            }
+        }
+    );
+}
+
+function konfirmasiHapusAkun(username) {
+    if (!isSuperAdmin()) return showInlineNotif('error', 'Khusus SUPERADMIN!');
+    let existing = (state.data.akun || []).find(a => String(a.Username || '').trim().toLowerCase() === String(username || '').trim().toLowerCase());
+    if (!existing) return showInlineNotif('error', 'Data akun tidak ditemukan!');
+    if (existing.Username.toLowerCase() === String(state.user || '').trim().toLowerCase()) {
+        return showInlineNotif('error', 'Anda tidak bisa menghapus akun Anda sendiri!');
+    }
+    let totalSuper = (state.data.akun || []).filter(a => getRoleNorm(a.Role) === 'SUPERADMIN').length;
+    if (getRoleNorm(existing.Role) === 'SUPERADMIN' && totalSuper <= 1) {
+        return showInlineNotif('error', 'Tidak dapat menghapus satu-satunya akun SUPERADMIN!');
+    }
+    bukaModalConfirm(
+        'Hapus Akun Karyawan',
+        `Yakin ingin menghapus permanen akun <b>${escapeHtml(existing.Username)}</b> (${escapeHtml(existing.Role)})? Tindakan ini tidak bisa dibatalkan.`,
+        'hapus',
+        function() { eksekusiHapusAkun(existing.Username); }
+    );
+}
+
+async function eksekusiHapusAkun(username) {
+    showInlineNotif('info', `Menghapus akun ${username}...`);
+    let res = await requestAPIWithAuth('crudDataMaster', {
+        modul: 'Akun',
+        action: 'DELETE',
+        key: 'Username',
+        id: username,
+        obj: {}
+    });
+    if (res && res.status) {
+        showInlineNotif('success', `Akun '${username}' berhasil dihapus permanen!`);
+        syncDataLiveBackground();
+    } else {
+        showInlineNotif('error', (res && res.msg) ? res.msg : 'Gagal menghapus akun di server!');
+    }
+}
+
 async function buatAkunCepatRizkyAndy() {
+    if (!isSuperAdmin()) return showInlineNotif('error', 'Khusus SUPERADMIN!');
     let btn = document.getElementById('btn-quick-rzk-andy');
     if (btn) {
         btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Membuat 2 ID...';
@@ -5690,8 +5996,8 @@ async function buatAkunCepatRizkyAndy() {
     }
     let akunList = state.data.akun || [];
     let targets = [
-        { ID_Karyawan: 'ID-RZK', Username: 'rizky', Password: 'rizky123', Role: 'ADMIN', Status_Aktif: 'Aktif', Cabang: 'SEMUA', Akses_Menu: 'dashboard,stok,produk,penjualan,akun,all_gudang' },
-        { ID_Karyawan: 'ID-AND', Username: 'andy', Password: 'andy123', Role: 'ADMIN', Status_Aktif: 'Aktif', Cabang: 'SEMUA', Akses_Menu: 'dashboard,stok,produk,penjualan,akun,all_gudang' }
+        { ID_Karyawan: 'ID-RZK', Username: 'rizky', Password: 'rizky123', Role: 'STAFF', Status_Aktif: 'Aktif', Cabang: 'SEMUA', Akses_Menu: 'dashboard,stok,produk,penjualan,akun,all_gudang' },
+        { ID_Karyawan: 'ID-AND', Username: 'andy', Password: 'andy123', Role: 'STAFF', Status_Aktif: 'Aktif', Cabang: 'SEMUA', Akses_Menu: 'dashboard,stok,produk,penjualan,akun,all_gudang' }
     ];
     let created = [];
     let errors = [];
@@ -5703,7 +6009,7 @@ async function buatAkunCepatRizkyAndy() {
         else errors.push(`${acc.Username}: ${(res && res.msg) ? res.msg : 'Gagal'}`);
     }
     if (created.length > 0) {
-        showInlineNotif('success', `Berhasil membuat ID All Gudang: ${created.join(' & ')}!`);
+        showInlineNotif('success', `Berhasil membuat ID All Gudang (STAFF): ${created.join(' & ')}!`);
         syncDataLiveBackground();
     } else if (errors.length > 0) {
         showInlineNotif('error', 'Gagal membuat akun: ' + errors.join(', '));
@@ -5730,6 +6036,7 @@ async function ubahPassProfile() {
     } 
 }
 async function simpanKaryawanBaru() { 
+    if (!isSuperAdmin()) return showInlineNotif('error', 'Akses ditolak! Hanya SUPERADMIN yang dapat menambah akun.');
     let idK = document.getElementById('ak-id').value.trim(); 
     let usr = document.getElementById('ak-user').value.trim(); 
     let psw = document.getElementById('ak-pass').value; 
@@ -5741,19 +6048,29 @@ async function simpanKaryawanBaru() {
         notif.className="text-xs font-bold p-3 rounded-lg mb-4 bg-red-50 text-red-500 border border-red-100 block"; 
         return; 
     } 
+    if ((state.data.akun || []).some(a => String(a.Username || '').trim().toLowerCase() === usr.toLowerCase())) {
+        notif.innerText = `Username '${usr}' sudah terdaftar! Gunakan tombol Edit pada tabel untuk mengubah akun tersebut.`;
+        notif.className = "text-xs font-bold p-3 rounded-lg mb-4 bg-red-50 text-red-500 border border-red-100 block";
+        return;
+    }
     let checkboxes = document.querySelectorAll('.cb-akses:checked');
     let aksesArr = [];
     checkboxes.forEach(cb => aksesArr.push(cb.value));
+    if (!aksesArr.includes('akun')) aksesArr.push('akun');
     let aksesStr = aksesArr.join(',');
     let btn = document.getElementById('btn-submit-akun');
     btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-2"></i> Memproses...'; 
     btn.disabled = true;
     let res = await requestAPIWithAuth('simpanAkunBaru', { Username: usr, Password: psw, Role: rle, Status_Aktif: 'Aktif', ID_Karyawan: idK, Cabang: cbg, Akses_Menu: aksesStr }); 
-    if(res.status) { 
-        showInlineNotif('success', res.msg); 
+    if(res && res.status) { 
+        document.getElementById('ak-id').value = '';
+        document.getElementById('ak-user').value = '';
+        document.getElementById('ak-pass').value = '';
+        notif.classList.add('hidden');
+        showInlineNotif('success', res.msg || 'Akun karyawan baru berhasil ditambahkan!'); 
         syncDataLiveBackground(); 
     } else { 
-        notif.innerText = res.msg; 
+        notif.innerText = (res && res.msg) ? res.msg : 'Gagal menyimpan akun baru!'; 
         notif.className="text-xs font-bold p-3 rounded-lg mb-4 bg-red-50 text-red-500 border border-red-100 block"; 
     } 
     btn.innerHTML = '<i class="fa-solid fa-user-plus mr-2"></i> Tambah Akun'; 
